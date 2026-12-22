@@ -1691,6 +1691,21 @@ final class FinderP0Tests: XCTestCase {
         XCTAssertFalse(items[0].showsTitle)
     }
 
+    // MARK: - Taskbar groups (settings)
+
+    func testGroupedLayoutSplitKeepsOrderWithinEachPart() {
+        let split = StripGroupedLayout.split(["bar-1", "icon-1", "finder", "bar-2"]) { $0.hasPrefix("bar") }
+        XCTAssertEqual(split.icons, ["icon-1", "finder"])
+        XCTAssertEqual(split.bars, ["bar-1", "bar-2"])
+    }
+
+    func testOnlyShelfAndPinnedShareAZone() {
+        XCTAssertFalse(TaskbarGroup.needsDivider(between: .shelf, and: .pinned))
+        XCTAssertFalse(TaskbarGroup.needsDivider(between: .pinned, and: .shelf))
+        XCTAssertTrue(TaskbarGroup.needsDivider(between: .shelf, and: .apps))
+        XCTAssertTrue(TaskbarGroup.needsDivider(between: .apps, and: .windows))
+    }
+
     // MARK: - 原生标签组合并（2026-06-14）
 
     func testStripItemsMergeNativeTabGroupWithIdenticalFrame() {

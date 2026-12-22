@@ -191,6 +191,13 @@ struct SettingsWindowContent: View {
                                 .toggleStyle(.switch)
                                 .labelsHidden()
                         }
+                        HStack {
+                            groupWindowsLabel
+                            Spacer(minLength: 12)
+                            groupWindowsToggle
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        }
                     } header: {
                         Text("Taskbar")
                     }
@@ -281,6 +288,15 @@ struct SettingsWindowContent: View {
                             Text("Always show window titles")
                         } control: {
                             alwaysShowWindowTitlesToggle
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .labelsHidden()
+                        }
+                        Divider().opacity(0.5)
+                        groupRow {
+                            groupWindowsLabel
+                        } control: {
+                            groupWindowsToggle
                                 .toggleStyle(.switch)
                                 .controlSize(.small)
                                 .labelsHidden()
@@ -528,6 +544,26 @@ struct SettingsWindowContent: View {
             )
         )
         .disabled(store.windowLabelMode == .iconOnly)
+    }
+
+    private var groupWindowsLabel: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Group windows together")
+            Text("Titled windows get a group of their own, apart from app icons.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var groupWindowsToggle: some View {
+        Toggle(
+            "Group windows together",
+            isOn: binding(
+                get: { store.groupWindows },
+                set: store.setGroupWindows
+            )
+        )
     }
 
     private var drawerCapsuleAlwaysOpensDrawerToggle: some View {

@@ -59,7 +59,10 @@ extension DockStripView {
             let appWindows = items.filter { $0.bundleIdentifier == bid && !$0.isAppLevelFallback }
             // 认主窗口的三条规则在纯 `MessagingMainWindowDecision` 里（标题匹配 → 排除后唯一 → 认不出）；
             // 这里只把窗口事实喂进去。
-            let mainID = MessagingMainWindowDecision.mainWindowID(
+            let foldsMainWindow = MessagingMainWindowDecision.foldsMainWindow(
+                bundleID: bid, groupsWindows: settingsStore.groupWindows,
+                iconOnlyLabels: settingsStore.windowLabelMode == .iconOnly)
+            let mainID = !foldsMainWindow ? nil : MessagingMainWindowDecision.mainWindowID(
                 bundleID: bid,
                 windows: appWindows.map {
                     .init(id: $0.id, title: $0.title,
@@ -70,7 +73,7 @@ extension DockStripView {
             )
             let main = appWindows.first { $0.id == mainID }
             if let main { absorbedWindowIDs.insert(main.id) }
-            if main == nil || appWindows.count > 1 {
+            if foldsMainWindow, main == nil || appWindows.count > 1 {
                 MessagingZoneDiagnostics.record(bundleID: bid, windows: appWindows, mainID: main?.id)
             }
             messaging.append(.messagingApp(bundleID: bid, mainWindow: main))
@@ -189,19 +192,46 @@ extension DockStripView {
         // 也**必须在「拖出即合拢」的剔除之前**——拖走一张卡会让剩下的卡重算公共段，标签当场变长，
         // 拖到一半文字跳动。
         let labelTitleByChipID = Self.labelTitles(for: renderedLive, heldTitles: runtime.heldLabelTitlesByChipID)
+        // Settings → Taskbar → "Group windows together": icon cards and window bars become two groups.
+        // Render-only, like the per-display filter above: `liveOrderIDs` keeps the natural order.
+        let groupOrder = settingsStore.visibleTaskbarGroups
+        let liveGroups = groupOrder.filter { $0 == .apps || $0 == .windows }
+        let liveParts: [TaskbarGroup: [StripEntry]] = {
+            guard settingsStore.groupWindows else { return [.apps: renderedLive] }
+            let iconOnly = settingsStore.windowLabelMode == .iconOnly
+            let split = StripGroupedLayout.split(renderedLive) { entry in
+                guard !iconOnly, case let .window(item) = entry, !item.isAppLevelFallback else { return false }
+                // Same rule as `ChipView.wouldShowTitle`: a messaging app's own windows carry titles too.
+                return item.showsTitle || (item.bundleIdentifier.map { messagingStore.contains($0) } ?? false)
+            }
+            return [.apps: split.icons, .windows: split.bars]
+        }()
+        // In display order: the ghost's index below is counted over the cards as they stand on the bar.
+        let arrangedLive = liveGroups.flatMap { liveParts[$0] ?? [] }
         // 让位空档（从访达拖应用进条的悬停预览）。**注入点必须在这里**：顺序层
         // （`stripOrderStore.reconciled`）和多屏过滤都已经跑完，所以空档进不了 `liveOrderIDs`
         // 和 `appKeys`——顺序层一旦记住这个幽灵 id，就会在它消失后按 5s 缺席锚点继续为它留位。
         // 规矩与多屏过滤同源：只在顺序层之后动渲染数组。
-        let liveWithGhost: [StripEntry] = {
-            guard let ghost = externalDropGhost, case let .live(bundleID) = ghost.zone else { return renderedLive }
+        let (liveWithGhost, ghostIndex): ([StripEntry], Int?) = {
+            guard let ghost = externalDropGhost, case let .live(bundleID) = ghost.zone else { return (arrangedLive, nil) }
             // 序号是上一帧按卡帧算的，这一帧 live 区可能已经少了一张卡（应用退出 / 换屏过滤），
             // 所以必须夹住——`insert(at:)` 越界是直接崩。
-            let index = min(max(ghost.insertIndex, 0), renderedLive.count)
-            var next = renderedLive
+            let index = min(max(ghost.insertIndex, 0), arrangedLive.count)
+            var next = arrangedLive
             next.insert(.externalDropGhost(key: bundleID), at: index)
-            return next
+            return (next, index)
         }()
+        // Cut the arranged cards back into their groups. The ghost is an app icon, so on the boundary
+        // between the two it belongs to the icons, whichever side they are on.
+        var entriesByGroup: [TaskbarGroup: [StripEntry]] = [:]
+        if let first = liveGroups.first {
+            var firstCount = liveParts[first]?.count ?? 0
+            if let ghostIndex, liveGroups.count == 1 || ghostIndex < firstCount || (ghostIndex == firstCount && first == .apps) {
+                firstCount += 1
+            }
+            entriesByGroup[first] = Array(liveWithGhost.prefix(firstCount))
+            if liveGroups.count > 1 { entriesByGroup[liveGroups[1]] = Array(liveWithGhost.dropFirst(firstCount)) }
+        }
         // The folder-zone gap (a folder dragged in from Finder) goes in after the store order for
         // the same reason: it is a render artifact, never a pinned path. Clamped like the live one.
         var pinnedEntries = pinnedFolderStore.folderPaths.map { StripEntry.pinnedFolder(path: $0) }
@@ -219,22 +249,21 @@ extension DockStripView {
             if p.source == .folder { return StripEntry.pinnedFolder(path: p.id).id }
             return Self.stripEntryID(for: p)
         }()
-        // The shelf is the last cell of the pinned-app (messaging) zone and shares its divider.
-        // Folders sit at the bar's tail in one zone with the Trash, as on the native Dock: no
-        // divider between them.
-        let headEntries = messaging + (settingsStore.showShelf ? [StripEntry.shelf] : [])
-        let tailEntries = pinnedEntries + (settingsStore.showTrash ? [StripEntry.trash] : [])
-        var zones = [headEntries, liveWithGhost, tailEntries]
-            .map { zone in zone.filter { $0.id != collapsedEntryID } }
-            .filter { !$0.isEmpty }
+        // Folders and the Trash are one zone, as on the native Dock: no divider between them. The shelf
+        // shares the pinned apps' zone when it is next to them (`TaskbarGroup.needsDivider`).
+        entriesByGroup[.shelf] = [.shelf]
+        entriesByGroup[.pinned] = messaging
+        entriesByGroup[.folders] = pinnedEntries + (settingsStore.showTrash ? [StripEntry.trash] : [])
         var entries: [StripEntry] = []
-        if !zones.isEmpty {
-            entries = zones.removeFirst()
-            for (index, zone) in zones.enumerated() {
-                let dividerID = zone.first?.id == "trash" ? "zone-divider-trash" : "zone-divider-\(index)"
-                entries.append(.divider(id: dividerID))
-                entries += zone
+        var previousGroup: TaskbarGroup?
+        for group in groupOrder {
+            let zone = (entriesByGroup[group] ?? []).filter { $0.id != collapsedEntryID }
+            guard !zone.isEmpty else { continue }
+            if let previousGroup, TaskbarGroup.needsDivider(between: previousGroup, and: group) {
+                entries.append(.divider(id: "zone-divider-\(group.rawValue)"))
             }
+            entries += zone
+            previousGroup = group
         }
         let messagingIDs = messaging.compactMap { entry -> String? in
             guard case let .messagingApp(bundleID, _) = entry else { return nil }

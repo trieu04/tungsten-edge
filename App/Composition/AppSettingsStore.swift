@@ -120,6 +120,12 @@ final class AppSettingsStore: ObservableObject {
     /// only once an app has two or more cards). App-level cards (no window) stay icons either way.
     /// Has no visible effect while `windowLabelMode` is `.iconOnly`.
     @Published private(set) var alwaysShowWindowTitles: Bool
+    /// Settings → Taskbar → "Group windows together": the live zone is split into icon cards and titled
+    /// window cards, each a group of its own. Off by default.
+    @Published private(set) var groupWindows: Bool
+    var visibleTaskbarGroups: [TaskbarGroup] {
+        TaskbarGroup.visible(in: TaskbarGroup.defaultOrder, groupsWindows: groupWindows, showsShelf: showShelf)
+    }
     var fixedWindowLabelWidth: Bool { windowLabelMode == .fixedWidth }
     /// The saved width drives only Fixed width. Automatic keeps the default ceiling: the slider is
     /// hidden there, so a narrow saved width would otherwise squeeze every title with no visible cause.
@@ -213,6 +219,7 @@ final class AppSettingsStore: ObservableObject {
         showTrash = defaults.bool(forKey: Keys.showTrash)
         frontWindowBar = defaults.bool(forKey: Keys.frontWindowBar)
         alwaysShowWindowTitles = defaults.bool(forKey: Keys.alwaysShowWindowTitles)
+        groupWindows = defaults.bool(forKey: Keys.groupWindows)
         drawerCapsuleAlwaysOpensDrawer = defaults.bool(forKey: Keys.drawerCapsuleAlwaysOpensDrawer)
         // 有意**不**进上面的 register：缺键即 false = 老用户维持关。
         // 全新安装那一次由 `seedWindowLiftEnabledForFreshInstall()` 显式写成 true——
@@ -568,6 +575,14 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
+    func setGroupWindows(_ value: Bool) {
+        guard groupWindows != value else { return }
+        changeLayout(.labelWidth) {
+            groupWindows = value
+            defaults.set(value, forKey: Keys.groupWindows)
+        }
+    }
+
     func setDrawerCapsuleAlwaysOpensDrawer(_ value: Bool) {
         guard drawerCapsuleAlwaysOpensDrawer != value else { return }
         drawerCapsuleAlwaysOpensDrawer = value
@@ -761,6 +776,7 @@ private enum Keys {
     static let fixedWindowLabelWidth = "com.tungsten.edge.windowLabelWidth.fixed"
     static let windowLabelMode = "com.tungsten.edge.windowLabelMode"
     static let alwaysShowWindowTitles = "com.tungsten.edge.alwaysShowWindowTitles"
+    static let groupWindows = "com.tungsten.edge.groupWindows"
     /// Legacy four-tier raw string. **Read once for migration, never written or removed.**
     static let dockSize = "com.tungsten.edge.dockSize"
     static let hoverStyle = "com.tungsten.edge.hoverStyle"

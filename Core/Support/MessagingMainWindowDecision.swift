@@ -41,6 +41,13 @@ enum MessagingMainWindowDecision {
         "com.tencent.xinWeChat": ["笔记"],
     ]
 
+    /// Whether the pinned icon stands in for the main window at all. With "Group windows together" on,
+    /// every window is a bar in the windows group, pinned apps' included, so the icon is the app alone.
+    /// Icon-only labels draw no bars: a second icon per app would say nothing, so it still folds there.
+    static func foldsMainWindow(bundleID: String, groupsWindows: Bool, iconOnlyLabels: Bool) -> Bool {
+        !groupsWindows || iconOnlyLabels
+    }
+
     /// - Parameters:
     ///   - windows: 该 app 的**真实**窗口（不含 app 级兜底项），任意顺序。
     ///   - titleMatchesAppName: 第 1 条的判据，闭包注入，把 `AppNameRegistry` 留在调用侧。

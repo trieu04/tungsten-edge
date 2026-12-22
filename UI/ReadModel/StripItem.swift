@@ -331,3 +331,44 @@ enum StripOrdering {
         }
     }
 }
+
+/// The groups of the bar, left to right in `defaultOrder`.
+enum TaskbarGroup: String, CaseIterable {
+    case shelf
+    /// Apps pinned to the bar (`MessagingAppStore`).
+    case pinned
+    /// The live zone. Holds the window bars too while "Group windows together" is off.
+    case apps
+    /// The window bars, a group of their own only while "Group windows together" is on.
+    case windows
+    /// Pinned folders and the Trash.
+    case folders
+
+    static let defaultOrder: [TaskbarGroup] = [.pinned, .shelf, .apps, .windows, .folders]
+
+    /// The groups that exist under the current settings, in order.
+    static func visible(in order: [TaskbarGroup], groupsWindows: Bool, showsShelf: Bool) -> [TaskbarGroup] {
+        order.filter { ($0 != .windows || groupsWindows) && ($0 != .shelf || showsShelf) }
+    }
+
+    /// The shelf next to the pinned apps reads as one zone, as it always has: no divider between them.
+    static func needsDivider(between a: TaskbarGroup, and b: TaskbarGroup) -> Bool {
+        Set([a, b]) != Set([.shelf, .pinned])
+    }
+}
+
+/// Settings → Taskbar → "Group windows together" (`AppSettingsStore.groupWindows`).
+///
+/// A render-only split of the live zone, applied after the order layer (`StripOrderStore`) and the
+/// per-display filter, the same rule as the drop ghost: the order layer still sees the natural
+/// live order, so turning the setting off brings back the exact order the user had.
+/// Within each part the remembered order is kept (stable partition).
+enum StripGroupedLayout {
+    static func split<T>(_ entries: [T], rendersAsBar: (T) -> Bool) -> (icons: [T], bars: [T]) {
+        var icons: [T] = [], bars: [T] = []
+        for entry in entries {
+            if rendersAsBar(entry) { bars.append(entry) } else { icons.append(entry) }
+        }
+        return (icons, bars)
+    }
+}
