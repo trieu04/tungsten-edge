@@ -6,8 +6,8 @@ import CoreGraphics
 /// 换算成 "strip" 局部坐标点，再传给 `classify`。`stripVisibleRect` 是任务条内容可见区域
 /// （"strip" 局部坐标下就是 `(0,0)`–`stripRootScreenRect.size`，天然不含 shadowPadding 透明边，
 /// 不需要额外换算）。`folderZoneMinX` 是固定文件夹区（文件夹 chip）在同一坐标系下的左边界：
-/// the zone runs from there to the bar's right end (the Trash, when shown, is its last cell), and
-/// everything left of it is the window zone and the pinned-app zone (shelf included).
+/// the zone runs from there to `folderZoneMaxX` — the bar's right end unless the user put another
+/// group after it (the Trash, when shown, is its last cell) — and the rest of the bar is other groups.
 /// 边界不加缓冲——owner 反馈明确要求「命中范围按可见区域算，不留大缓冲区」。
 enum FolderChipDropZone: Equatable {
     /// 仍在固定区内：区内重排已在拖动过程中实时提交，松手无额外动作。
@@ -29,10 +29,11 @@ enum FolderChipDropZone: Equatable {
         return trashMinX ?? stripWidth
     }
 
-    static func classify(point: CGPoint, stripVisibleRect: CGRect, folderZoneMinX: CGFloat) -> FolderChipDropZone {
+    static func classify(point: CGPoint, stripVisibleRect: CGRect, folderZoneMinX: CGFloat,
+                         folderZoneMaxX: CGFloat = .infinity) -> FolderChipDropZone {
         guard stripVisibleRect.contains(point) else { return .outsideStrip }
         // A folder chip released over the Trash is a no-op: the Trash is inside this range.
-        return point.x >= folderZoneMinX ? .folderZone : .liveZone
+        return point.x >= folderZoneMinX && point.x <= folderZoneMaxX ? .folderZone : .liveZone
     }
 }
 
@@ -43,6 +44,7 @@ enum FolderChipDropZone: Equatable {
 struct FolderChipDropGeometry: Equatable {
     let stripScreenRect: CGRect
     let folderZoneMinX: CGFloat
+    var folderZoneMaxX: CGFloat = .infinity
 
     func classify(screenPoint: CGPoint) -> FolderChipDropZone {
         guard stripScreenRect != .zero else { return .outsideStrip }
@@ -53,7 +55,8 @@ struct FolderChipDropGeometry: Equatable {
         return FolderChipDropZone.classify(
             point: localPoint,
             stripVisibleRect: CGRect(origin: .zero, size: stripScreenRect.size),
-            folderZoneMinX: folderZoneMinX
+            folderZoneMinX: folderZoneMinX,
+            folderZoneMaxX: folderZoneMaxX
         )
     }
 }

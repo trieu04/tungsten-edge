@@ -17,7 +17,8 @@ extension DockStripView {
             frozenStripWidth = stripRootScreenRect.width
         }
         let trashMinX = settingsStore.showTrash && frames.trashFrame != .zero ? frames.trashFrame.minX : nil
-        let measured = stripRootScreenRect == .zero ? nil
+        // Only a zone at the right end is pushed out of reach by the gap; elsewhere there is no boundary.
+        let measured = stripRootScreenRect == .zero || !freshProjection().folderZoneIsLast ? nil
             : (frames.folderChipFrames.values.map(\.minX) + [trashMinX].compactMap { $0 }).min()
                 .map { stripRootScreenRect.minX + $0 }
         frames.dropRightZoneScreenMinX = StripDropRouting.dropRightZoneBoundary(

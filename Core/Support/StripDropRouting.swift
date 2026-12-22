@@ -41,6 +41,8 @@ enum StripDropRouting {
     ///     旧帧会一直留着，关掉后落在原位置仍会误判成 `.stash`。
     ///   - folderFrames: 文件夹 chip 帧（键 = StripEntry id，即 "folder-<path>"）。
     ///   - orderedPaths: 当前固定文件夹显示序（PinnedFolderStore.folderPaths）。
+    ///   - folderZoneIsLast: nothing sits right of the folders and the Trash. Only then does the space
+    ///     past the Trash belong to it; with another group there, a file dropped on it is not trash.
     ///   - headSlack: 第一个文件夹**左侧**仍算文件夹区的余量。它是「插到第 0 位」的唯一落点——
     ///     首个 chip 整段会先被判成 `.moveInto`，不留这段就永远插不到最前面。还没有文件夹时
     ///     它挂在废纸篓左侧，是第一次固定的落点。
@@ -63,7 +65,8 @@ enum StripDropRouting {
                       headSlack: CGFloat = defaultHeadSlack,
                       tailSlack: CGFloat = 24,
                       pinEdgeFraction: CGFloat = 0,
-                      openGap: OpenFolderGap? = nil) -> Target {
+                      openGap: OpenFolderGap? = nil,
+                      folderZoneIsLast: Bool = true) -> Target {
         // Trash items are refused everywhere on the bar, the Trash chip and app landing included.
         if isTrashItemDrag { return .none }
 
@@ -71,7 +74,7 @@ enum StripDropRouting {
         // Dock's Trash is how a Mac user deletes it. An app only on the chip itself — the bar's
         // padding right of it still keeps, so a release past the end never deletes.
         if let trashFrame, trashFrame != .zero, location.x >= trashFrame.minX,
-           !isApplicationDrag || location.x <= trashFrame.maxX { return .trash }
+           (!isApplicationDrag && folderZoneIsLast) || location.x <= trashFrame.maxX { return .trash }
 
         // ⚠️ 安全闸，紧跟废纸篓那一句：应用永远走保留，绝不落到 .moveInto / .pin / .stash。
         // 整条任务条都是它的落点——用户的直觉是「拖到 Dock 上」，落在窗口区必须算数。
@@ -321,5 +324,27 @@ struct TrashDropPlan: Equatable {
     static func canonicalPath(_ url: URL) -> String {
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+    }
+}
+
+extension StripDropRouting {
+    /// Where on the bar a dragged card counts as "in the pinned zone" ("strip" space).
+    ///
+    /// With members it is the union of their cards. An empty zone has no frame of its own, so it is
+    /// the gap where it would open: from the end of what comes before it to the start of what comes
+    /// after (`nil` = the bar's edge), widened to `minimumWidth` without leaving the bar.
+    static func pinnedZone(memberFrames: [CGRect], precedingMaxX: CGFloat?, followingMinX: CGFloat?,
+                           stripSize: CGSize, minimumWidth: CGFloat) -> CGRect? {
+        if let first = memberFrames.first { return memberFrames.dropFirst().reduce(first) { $0.union($1) } }
+        guard stripSize.width > 0, stripSize.height > 0 else { return nil }
+        var start = precedingMaxX ?? 0
+        var end = max(followingMinX ?? stripSize.width, start)
+        let missing = minimumWidth - (end - start)
+        if missing > 0 {
+            if precedingMaxX == nil { end += missing }
+            else if followingMinX == nil { start -= missing }
+            else { start -= missing / 2; end += missing / 2 }
+        }
+        return CGRect(x: start, y: 0, width: end - start, height: stripSize.height)
     }
 }

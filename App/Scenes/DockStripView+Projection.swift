@@ -256,8 +256,16 @@ extension DockStripView {
         entriesByGroup[.folders] = pinnedEntries + (settingsStore.showTrash ? [StripEntry.trash] : [])
         var entries: [StripEntry] = []
         var previousGroup: TaskbarGroup?
+        var pinnedZoneNeighbors: (preceding: String?, following: String?) = (nil, nil)
+        var pinnedZonePassed = false
         for group in groupOrder {
             let zone = (entriesByGroup[group] ?? []).filter { $0.id != collapsedEntryID }
+            if group == .pinned {
+                pinnedZoneNeighbors.preceding = entries.last?.id
+                pinnedZonePassed = true
+            } else if pinnedZonePassed, pinnedZoneNeighbors.following == nil {
+                pinnedZoneNeighbors.following = zone.first?.id
+            }
             guard !zone.isEmpty else { continue }
             if let previousGroup, TaskbarGroup.needsDivider(between: previousGroup, and: group) {
                 entries.append(.divider(id: "zone-divider-\(group.rawValue)"))
@@ -341,7 +349,9 @@ extension DockStripView {
             messagingIDs: messagingIDs,
             draggingID: draggingID,
             badgeEntryIDByBundle: badgeEntryIDByBundle,
-            frontWindowChipIDs: frontWindowChipIDs
+            frontWindowChipIDs: frontWindowChipIDs,
+            pinnedZoneNeighbors: pinnedZoneNeighbors,
+            folderZoneIsLast: previousGroup == nil || previousGroup == .folders
         )
     }
 

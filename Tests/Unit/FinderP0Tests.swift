@@ -1699,6 +1699,24 @@ final class FinderP0Tests: XCTestCase {
         XCTAssertEqual(split.bars, ["bar-1", "bar-2"])
     }
 
+    func testSavedGroupOrderIsMadeWhole() {
+        XCTAssertEqual(TaskbarGroup.order(fromSaved: []), TaskbarGroup.defaultOrder)
+        XCTAssertEqual(TaskbarGroup.order(fromSaved: ["folders", "bogus", "folders", "apps"]),
+                       [.folders, .apps, .pinned, .shelf, .windows])
+    }
+
+    func testMovingAGroupStepsOverHiddenOnes() {
+        let order: [TaskbarGroup] = [.pinned, .shelf, .apps, .windows, .folders]
+        let visible = TaskbarGroup.visible(in: order, groupsWindows: false, showsShelf: false)
+        XCTAssertEqual(visible, [.pinned, .apps, .folders])
+        XCTAssertEqual(TaskbarGroup.moving(.folders, earlier: true, in: order, visible: visible),
+                       [.pinned, .shelf, .folders, .apps, .windows])
+        XCTAssertEqual(TaskbarGroup.moving(.pinned, earlier: false, in: order, visible: visible),
+                       [.shelf, .apps, .pinned, .windows, .folders])
+        XCTAssertEqual(TaskbarGroup.moving(.pinned, earlier: true, in: order, visible: visible), order)
+        XCTAssertEqual(TaskbarGroup.moving(.folders, earlier: false, in: order, visible: visible), order)
+    }
+
     func testOnlyShelfAndPinnedShareAZone() {
         XCTAssertFalse(TaskbarGroup.needsDivider(between: .shelf, and: .pinned))
         XCTAssertFalse(TaskbarGroup.needsDivider(between: .pinned, and: .shelf))

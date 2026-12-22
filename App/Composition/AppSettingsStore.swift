@@ -121,10 +121,12 @@ final class AppSettingsStore: ObservableObject {
     /// Has no visible effect while `windowLabelMode` is `.iconOnly`.
     @Published private(set) var alwaysShowWindowTitles: Bool
     /// Settings → Taskbar → "Group windows together": the live zone is split into icon cards and titled
-    /// window cards, each a group of its own. Off by default.
+    /// window cards, each a group with its own place in `taskbarGroupOrder`. Off by default.
     @Published private(set) var groupWindows: Bool
+    /// Settings → Taskbar → "Group order", left to right. Always holds every `TaskbarGroup` once.
+    @Published private(set) var taskbarGroupOrder: [TaskbarGroup]
     var visibleTaskbarGroups: [TaskbarGroup] {
-        TaskbarGroup.visible(in: TaskbarGroup.defaultOrder, groupsWindows: groupWindows, showsShelf: showShelf)
+        TaskbarGroup.visible(in: taskbarGroupOrder, groupsWindows: groupWindows, showsShelf: showShelf)
     }
     var fixedWindowLabelWidth: Bool { windowLabelMode == .fixedWidth }
     /// The saved width drives only Fixed width. Automatic keeps the default ceiling: the slider is
@@ -220,6 +222,7 @@ final class AppSettingsStore: ObservableObject {
         frontWindowBar = defaults.bool(forKey: Keys.frontWindowBar)
         alwaysShowWindowTitles = defaults.bool(forKey: Keys.alwaysShowWindowTitles)
         groupWindows = defaults.bool(forKey: Keys.groupWindows)
+        taskbarGroupOrder = TaskbarGroup.order(fromSaved: defaults.stringArray(forKey: Keys.taskbarGroupOrder) ?? [])
         drawerCapsuleAlwaysOpensDrawer = defaults.bool(forKey: Keys.drawerCapsuleAlwaysOpensDrawer)
         // 有意**不**进上面的 register：缺键即 false = 老用户维持关。
         // 全新安装那一次由 `seedWindowLiftEnabledForFreshInstall()` 显式写成 true——
@@ -583,6 +586,15 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
+    func moveTaskbarGroup(_ group: TaskbarGroup, earlier: Bool) {
+        let next = TaskbarGroup.moving(group, earlier: earlier, in: taskbarGroupOrder, visible: visibleTaskbarGroups)
+        guard next != taskbarGroupOrder else { return }
+        changeLayout(.labelWidth) {
+            taskbarGroupOrder = next
+            defaults.set(next.map(\.rawValue), forKey: Keys.taskbarGroupOrder)
+        }
+    }
+
     func setDrawerCapsuleAlwaysOpensDrawer(_ value: Bool) {
         guard drawerCapsuleAlwaysOpensDrawer != value else { return }
         drawerCapsuleAlwaysOpensDrawer = value
@@ -777,6 +789,7 @@ private enum Keys {
     static let windowLabelMode = "com.tungsten.edge.windowLabelMode"
     static let alwaysShowWindowTitles = "com.tungsten.edge.alwaysShowWindowTitles"
     static let groupWindows = "com.tungsten.edge.groupWindows"
+    static let taskbarGroupOrder = "com.tungsten.edge.taskbarGroupOrder"
     /// Legacy four-tier raw string. **Read once for migration, never written or removed.**
     static let dockSize = "com.tungsten.edge.dockSize"
     static let hoverStyle = "com.tungsten.edge.hoverStyle"

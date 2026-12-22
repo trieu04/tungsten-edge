@@ -332,7 +332,8 @@ enum StripOrdering {
     }
 }
 
-/// The groups of the bar, left to right in `defaultOrder`.
+/// The groups of the bar the user can put in any order (Settings → Taskbar → "Group order").
+/// The drawer capsule is not one of them: it is a panel of its own beside the bar.
 enum TaskbarGroup: String, CaseIterable {
     case shelf
     /// Apps pinned to the bar (`MessagingAppStore`).
@@ -346,9 +347,32 @@ enum TaskbarGroup: String, CaseIterable {
 
     static let defaultOrder: [TaskbarGroup] = [.pinned, .shelf, .apps, .windows, .folders]
 
-    /// The groups that exist under the current settings, in order.
+    /// A saved order made whole: unknown and repeated names dropped, missing groups appended.
+    static func order(fromSaved names: [String]) -> [TaskbarGroup] {
+        var order: [TaskbarGroup] = []
+        for group in names.compactMap(TaskbarGroup.init(rawValue:)) + defaultOrder where !order.contains(group) {
+            order.append(group)
+        }
+        return order
+    }
+
+    /// The groups that exist under the current settings, in order. A hidden one keeps its place in
+    /// the saved order for when it comes back.
     static func visible(in order: [TaskbarGroup], groupsWindows: Bool, showsShelf: Bool) -> [TaskbarGroup] {
         order.filter { ($0 != .windows || groupsWindows) && ($0 != .shelf || showsShelf) }
+    }
+
+    /// `order` with `group` moved one step past its **visible** neighbour (a hidden group in between
+    /// is stepped over, or the button would seem to do nothing). Unchanged at either end.
+    static func moving(_ group: TaskbarGroup, earlier: Bool, in order: [TaskbarGroup],
+                       visible: [TaskbarGroup]) -> [TaskbarGroup] {
+        guard let index = visible.firstIndex(of: group) else { return order }
+        let neighbourIndex = earlier ? index - 1 : index + 1
+        guard visible.indices.contains(neighbourIndex) else { return order }
+        var next = order.filter { $0 != group }
+        guard let target = next.firstIndex(of: visible[neighbourIndex]) else { return order }
+        next.insert(group, at: earlier ? target : target + 1)
+        return next
     }
 
     /// The shelf next to the pinned apps reads as one zone, as it always has: no divider between them.
