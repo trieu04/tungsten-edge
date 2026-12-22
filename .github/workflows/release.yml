@@ -1,7 +1,12 @@
 # Signed, notarized release of this fork, built by Scripts/package_release.sh.
 #
-# Run it from Actions > Release > Run workflow, or push a tag that matches the app's
-# MARKETING_VERSION (e.g. v0.19.1). The DMG and ZIP are uploaded as workflow artifacts and
+# The fork ships as "T04 Dock": Tungsten Edge's name and icon are Moonbai Studio trademarks
+# (TRADEMARK.md), so Scripts/fork/rebrand.sh renames the checkout, swaps in the fork's own
+# icons and bundle identifier, and adds a version suffix before packaging. Nothing it
+# changes is committed.
+#
+# Run it from Actions > Release > Run workflow, or push a tag that matches the rebranded
+# version (e.g. v0.19.1-trieu04.1). The DMG and ZIP are uploaded as workflow artifacts and
 # attached to a *draft* GitHub release, which you publish yourself.
 #
 # Always packaged with SKIP_SPARKLE=1: the fork has no appcast or Sparkle key of its own,
@@ -33,6 +38,10 @@ on:
         description: Attach the build to a draft GitHub release
         type: boolean
         default: true
+      version_suffix:
+        description: Added to MARKETING_VERSION, e.g. -trieu04.2 for the next build of the same version
+        type: string
+        default: -trieu04.1
   push:
     tags: ['v*']
 
@@ -146,6 +155,11 @@ jobs:
             exit 1
           fi
 
+      - name: Rebrand as T04 Dock
+        env:
+          FORK_VERSION_SUFFIX: ${{ inputs.version_suffix || '-trieu04.1' }}
+        run: Scripts/fork/rebrand.sh
+
       - name: Package (tests, build, sign, notarize)
         env:
           TUNGSTEN_DSYM_DIR: ${{ runner.temp }}/dsym
@@ -154,9 +168,9 @@ jobs:
       - name: Read the version
         run: |
           set -euo pipefail
-          DMG="$(ls dist/Tungsten-Edge-*.dmg | head -n 1)"
+          DMG="$(ls dist/T04-Dock-*.dmg | head -n 1)"
           VERSION="$(basename "$DMG" .dmg)"
-          VERSION="${VERSION#Tungsten-Edge-}"
+          VERSION="${VERSION#T04-Dock-}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$VERSION" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} does not match the app version v$VERSION"
@@ -166,7 +180,7 @@ jobs:
       - name: Upload the build
         uses: actions/upload-artifact@v4
         with:
-          name: Tungsten-Edge-${{ env.VERSION }}
+          name: T04-Dock-${{ env.VERSION }}
           path: |
             dist/*.dmg
             dist/*.zip
@@ -181,11 +195,20 @@ jobs:
           set -euo pipefail
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::A release named $TAG already exists; bump MARKETING_VERSION or delete that release first"
+            echo "::error::A release named $TAG already exists; raise the version suffix or delete that release first"
             exit 1
           fi
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "T04 Dock $VERSION for macOS, signed and notarized."
+            echo
+            echo "T04 Dock is based on [Tungsten Edge](https://github.com/moonbai-studio/tungsten-edge) by Moonbai Studio (GPL-3.0-or-later). It is not an official Tungsten Edge build and is not supported by Moonbai Studio."
+            echo
+            echo "Automatic updates are turned off in this build. Download new versions from this page."
+          } > "$NOTES"
           gh release create "$TAG" dist/*.dmg dist/*.zip \
-            --draft --target "$GITHUB_SHA" --title "Tungsten Edge $VERSION" --generate-notes
+            --draft --target "$GITHUB_SHA" --title "T04 Dock $VERSION" \
+            --notes-file "$NOTES" --generate-notes
 
       - name: Remove the temporary keychain
         if: always()
