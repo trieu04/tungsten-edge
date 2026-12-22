@@ -24,6 +24,11 @@ NOTARY_KEYCHAIN_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-tungsten-edge-notary}"
 # installs a release from the official feed, and the appcast signature step is skipped, so the
 # Sparkle EdDSA private key is not needed. Signing and notarization are unchanged.
 SKIP_SPARKLE="${SKIP_SPARKLE:-0}"
+# NOTARY_KEYCHAIN: the keychain that holds NOTARY_KEYCHAIN_PROFILE when it is not the default
+# one (the release workflow keeps it in a temporary keychain). Empty = notarytool's default.
+NOTARY_KEYCHAIN="${NOTARY_KEYCHAIN:-}"
+NOTARY_KEYCHAIN_ARGS=()
+[[ -z "$NOTARY_KEYCHAIN" ]] || NOTARY_KEYCHAIN_ARGS=(--keychain "$NOTARY_KEYCHAIN")
 
 TEMP_ROOT=""
 
@@ -105,7 +110,7 @@ notarize_and_require_acceptance() {
   local attempt
   for attempt in 1 2 3; do
     if xcrun notarytool submit "$artifact" \
-      --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" \
+      --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" ${NOTARY_KEYCHAIN_ARGS[@]+"${NOTARY_KEYCHAIN_ARGS[@]}"} \
       --output-format json >"$submission"; then
       break
     fi
@@ -124,7 +129,7 @@ notarize_and_require_acceptance() {
   echo "      xcrun notarytool wait $id --keychain-profile $NOTARY_KEYCHAIN_PROFILE"
 
   if ! xcrun notarytool wait "$id" \
-    --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" \
+    --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" ${NOTARY_KEYCHAIN_ARGS[@]+"${NOTARY_KEYCHAIN_ARGS[@]}"} \
     --output-format json >"$receipt"; then
     [[ ! -s "$receipt" ]] || cat "$receipt" >&2
     die "$label notarization wait failed (submission $id)"
@@ -134,7 +139,7 @@ notarize_and_require_acceptance() {
   if [[ "$status" != "Accepted" ]]; then
     cat "$receipt" >&2
     # Apple's reason for a rejection lives only in the log, not in the receipt.
-    xcrun notarytool log "$id" --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" >&2 2>&1 || true
+    xcrun notarytool log "$id" --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" ${NOTARY_KEYCHAIN_ARGS[@]+"${NOTARY_KEYCHAIN_ARGS[@]}"} >&2 2>&1 || true
     die "$label notarization status was ${status:-unknown}, expected Accepted (submission $id)"
   fi
 }
@@ -275,7 +280,7 @@ grep -Fq "\"$DEVELOPER_ID_APPLICATION\"" <<<"$IDENTITIES" || die "Developer ID A
 
 [[ "$SKIP_SPARKLE" == "0" || "$SKIP_SPARKLE" == "1" ]] || die "SKIP_SPARKLE must be 0 or 1 (got: $SKIP_SPARKLE)"
 [[ -n "$NOTARY_KEYCHAIN_PROFILE" ]] || die "NOTARY_KEYCHAIN_PROFILE is required"
-if ! NOTARY_PREFLIGHT="$(xcrun notarytool history --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" --output-format json 2>&1)"; then
+if ! NOTARY_PREFLIGHT="$(xcrun notarytool history --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" ${NOTARY_KEYCHAIN_ARGS[@]+"${NOTARY_KEYCHAIN_ARGS[@]}"} --output-format json 2>&1)"; then
   die "notarytool profile '$NOTARY_KEYCHAIN_PROFILE' is missing, invalid, or unavailable"
 fi
 unset NOTARY_PREFLIGHT
