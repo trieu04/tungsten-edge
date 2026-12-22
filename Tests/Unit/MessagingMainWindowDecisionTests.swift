@@ -105,4 +105,15 @@ final class MessagingMainWindowDecisionTests: XCTestCase {
         )
         XCTAssertEqual(id, "n")
     }
+
+    /// Grouped windows: a pinned app's window is a bar like any other, not hidden behind its icon.
+    func testPinnedIconFoldsItsWindowOnlyWhileWindowsAreNotGrouped() {
+        func folds(_ bid: String, _ grouped: Bool, _ iconOnly: Bool) -> Bool {
+            MessagingMainWindowDecision.foldsMainWindow(bundleID: bid, groupsWindows: grouped, iconOnlyLabels: iconOnly)
+        }
+        XCTAssertTrue(folds(telegram, false, false))
+        XCTAssertFalse(folds(telegram, true, false))
+        XCTAssertTrue(folds(telegram, true, true))
+        XCTAssertFalse(folds(FinderTaskbarPolicy.bundleID, false, false))
+    }
 }

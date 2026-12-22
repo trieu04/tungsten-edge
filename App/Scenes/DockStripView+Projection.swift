@@ -59,7 +59,10 @@ extension DockStripView {
             let appWindows = items.filter { $0.bundleIdentifier == bid && !$0.isAppLevelFallback }
             // 认主窗口的三条规则在纯 `MessagingMainWindowDecision` 里（标题匹配 → 排除后唯一 → 认不出）；
             // 这里只把窗口事实喂进去。
-            let mainID = !FinderTaskbarPolicy.hasMainWindow(bid) ? nil : MessagingMainWindowDecision.mainWindowID(
+            let foldsMainWindow = MessagingMainWindowDecision.foldsMainWindow(
+                bundleID: bid, groupsWindows: settingsStore.groupWindows,
+                iconOnlyLabels: settingsStore.windowLabelMode == .iconOnly)
+            let mainID = !foldsMainWindow ? nil : MessagingMainWindowDecision.mainWindowID(
                 bundleID: bid,
                 windows: appWindows.map {
                     .init(id: $0.id, title: $0.title,
@@ -70,7 +73,7 @@ extension DockStripView {
             )
             let main = appWindows.first { $0.id == mainID }
             if let main { absorbedWindowIDs.insert(main.id) }
-            if FinderTaskbarPolicy.hasMainWindow(bid), main == nil || appWindows.count > 1 {
+            if foldsMainWindow, main == nil || appWindows.count > 1 {
                 MessagingZoneDiagnostics.record(bundleID: bid, windows: appWindows, mainID: main?.id)
             }
             messaging.append(.messagingApp(bundleID: bid, mainWindow: main))
