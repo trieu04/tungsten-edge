@@ -235,6 +235,15 @@ final class AppSettingsStoreTests: XCTestCase {
         XCTAssertTrue(AppSettingsStore(defaults: defaults).frontWindowBar)
     }
 
+    @MainActor
+    func testAlwaysShowWindowTitlesDefaultsToOffAndPersists() {
+        let defaults = makeDefaults()
+        let store = AppSettingsStore(defaults: defaults)
+        XCTAssertFalse(store.alwaysShowWindowTitles)
+        store.setAlwaysShowWindowTitles(true)
+        XCTAssertTrue(AppSettingsStore(defaults: defaults).alwaysShowWindowTitles)
+    }
+
     func testDrawerCapsuleAlwaysOpensDrawerDefaultsToOffAndPersists() {
         let key = "com.tungsten.edge.drawerCapsule.alwaysOpensDrawer"
         let defaults = makeDefaults()

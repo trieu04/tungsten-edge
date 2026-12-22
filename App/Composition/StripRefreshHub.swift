@@ -29,6 +29,7 @@ final class StripRefreshHub {
     private struct ItemsMemo {
         let snapshot: DockSnapshot
         let showTrash: Bool
+        let alwaysShowsTitle: Bool
         let trashAbsorbedIDs: Set<WindowID>
         let items: [StripItem]
     }
@@ -67,16 +68,17 @@ final class StripRefreshHub {
 
     /// The live snapshot's strip items (Finder's Trash window removed when the Trash chip stands in
     /// for it), built once per snapshot however many bars render it.
-    func stripItems(showTrash: Bool) -> (trashAbsorbedIDs: Set<WindowID>, items: [StripItem]) {
+    func stripItems(showTrash: Bool, alwaysShowsTitle: Bool) -> (trashAbsorbedIDs: Set<WindowID>, items: [StripItem]) {
         let snapshot = runtime.snapshot
-        if let memo, memo.showTrash == showTrash, memo.snapshot == snapshot {
+        if let memo, memo.showTrash == showTrash, memo.alwaysShowsTitle == alwaysShowsTitle, memo.snapshot == snapshot {
             return (memo.trashAbsorbedIDs, memo.items)
         }
         let absorbed = showTrash
             ? TrashWindowAbsorption.absorbedWindowIDs(in: snapshot, trashTitles: TrashWindowLookup.liveTitles) : []
         let stripSnapshot = showTrash ? TrashWindowAbsorption.removing(absorbed, from: snapshot) : snapshot
-        let items = StripItem.items(from: stripSnapshot)
-        memo = ItemsMemo(snapshot: snapshot, showTrash: showTrash, trashAbsorbedIDs: absorbed, items: items)
+        let items = StripItem.items(from: stripSnapshot, alwaysShowsTitle: alwaysShowsTitle)
+        memo = ItemsMemo(snapshot: snapshot, showTrash: showTrash, alwaysShowsTitle: alwaysShowsTitle,
+                         trashAbsorbedIDs: absorbed, items: items)
         return (absorbed, items)
     }
 
@@ -87,7 +89,8 @@ final class StripRefreshHub {
             feeds.forEach { $0.feed?.objectWillChange.send() }
             return
         }
-        let (absorbed, items) = stripItems(showTrash: settingsStore.showTrash)
+        let (absorbed, items) = stripItems(showTrash: settingsStore.showTrash,
+                                           alwaysShowsTitle: settingsStore.alwaysShowWindowTitles)
         let perDisplay = settingsStore.taskbarScreenPlacement == .allScreensPerDisplay
             // The carried card is drawn on whichever bar claims it, not by its screen.
             && dragController.carriedPayload == nil

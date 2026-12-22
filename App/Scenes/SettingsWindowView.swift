@@ -184,6 +184,13 @@ struct SettingsWindowContent: View {
                                 windowLabelWidthControls
                             }
                         }
+                        HStack {
+                            Text("Always show window titles")
+                            Spacer(minLength: 12)
+                            alwaysShowWindowTitlesToggle
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        }
                     } header: {
                         Text("Taskbar")
                     }
@@ -269,6 +276,15 @@ struct SettingsWindowContent: View {
                             }
                         }
                         .padding(.vertical, 11)
+                        Divider().opacity(0.5)
+                        groupRow {
+                            Text("Always show window titles")
+                        } control: {
+                            alwaysShowWindowTitlesToggle
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .labelsHidden()
+                        }
                     }
                 }
                 settingsSection("Keyboard Shortcuts") {
@@ -499,6 +515,19 @@ struct SettingsWindowContent: View {
                 set: store.setFullscreenIntentEnabled
             )
         )
+    }
+
+    /// Off: an app shows titles only once it has two or more window cards. On: every window card
+    /// is a titled bar. Icon only still wins, so the switch is greyed out there.
+    private var alwaysShowWindowTitlesToggle: some View {
+        Toggle(
+            "Always show window titles",
+            isOn: binding(
+                get: { store.alwaysShowWindowTitles },
+                set: store.setAlwaysShowWindowTitles
+            )
+        )
+        .disabled(store.windowLabelMode == .iconOnly)
     }
 
     private var drawerCapsuleAlwaysOpensDrawerToggle: some View {

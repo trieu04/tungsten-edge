@@ -1647,6 +1647,50 @@ final class FinderP0Tests: XCTestCase {
         XCTAssertEqual(items.map(\.showsTitle), [false, false])
     }
 
+    // MARK: - Always show window titles (setting)
+
+    func testAlwaysShowsTitleGivesSingleWindowCardsATitle() {
+        let chrome = windowRecord(
+            id: WindowID(rawValue: "cg-chrome-1"),
+            pid: 101,
+            bundleIdentifier: "com.google.Chrome",
+            title: "Chrome",
+            bounds: CGRect(x: 0, y: 0, width: 800, height: 600),
+            status: .inactive
+        )
+        let terminal = windowRecord(
+            id: WindowID(rawValue: "cg-terminal-1"),
+            pid: 102,
+            bundleIdentifier: "com.apple.Terminal",
+            title: "Terminal",
+            bounds: CGRect(x: 20, y: 20, width: 800, height: 600),
+            status: .inactive
+        )
+
+        let items = StripItem.items(from: retainedSnapshot(chrome, terminal), alwaysShowsTitle: true)
+
+        XCTAssertEqual(items.map(\.showsTitle), [true, true])
+        XCTAssertEqual(items.map(\.sameAppCardCount), [1, 1])
+    }
+
+    func testAlwaysShowsTitleKeepsAppLevelCardsAsIcons() {
+        let fallback = WindowRecord(
+            id: WindowID(rawValue: "app-com.apple.finder"),
+            appID: AppID(rawValue: "com.apple.finder"),
+            pid: 301,
+            bundleIdentifier: "com.apple.finder",
+            title: "Finder",
+            bounds: nil,
+            status: .inactive
+        )
+
+        let items = StripItem.items(from: retainedSnapshot(fallback), alwaysShowsTitle: true)
+
+        XCTAssertEqual(items.count, 1)
+        XCTAssertTrue(items[0].isAppLevelFallback)
+        XCTAssertFalse(items[0].showsTitle)
+    }
+
     // MARK: - 原生标签组合并（2026-06-14）
 
     func testStripItemsMergeNativeTabGroupWithIdenticalFrame() {

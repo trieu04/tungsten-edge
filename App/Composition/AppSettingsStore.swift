@@ -115,6 +115,11 @@ final class AppSettingsStore: ObservableObject {
     @Published private(set) var dockPanelHeight: DockPanelHeight
     @Published private(set) var windowLabelWidth: WindowLabelWidth
     @Published private(set) var windowLabelMode: WindowLabelMode
+    /// Settings → Taskbar → "Always show window titles": every real window card carries its title,
+    /// even when its app has only one window. Off by default, which keeps the original rule (a title
+    /// only once an app has two or more cards). App-level cards (no window) stay icons either way.
+    /// Has no visible effect while `windowLabelMode` is `.iconOnly`.
+    @Published private(set) var alwaysShowWindowTitles: Bool
     var fixedWindowLabelWidth: Bool { windowLabelMode == .fixedWidth }
     /// The saved width drives only Fixed width. Automatic keeps the default ceiling: the slider is
     /// hidden there, so a narrow saved width would otherwise squeeze every title with no visible cause.
@@ -196,6 +201,7 @@ final class AppSettingsStore: ObservableObject {
             Keys.showShelf: true,
             Keys.showTrash: true,
             Keys.frontWindowBar: false,
+            Keys.alwaysShowWindowTitles: false,
             Keys.fullscreenIntentEnabled: true,
             Keys.nativeDockAutoHideDelay: Self.defaultNativeDockAutoHideDelay,
             // 首次安装 = 常驻；remembered 的种子仍是有限档，见常量注释。
@@ -206,6 +212,7 @@ final class AppSettingsStore: ObservableObject {
         showShelf = defaults.bool(forKey: Keys.showShelf)
         showTrash = defaults.bool(forKey: Keys.showTrash)
         frontWindowBar = defaults.bool(forKey: Keys.frontWindowBar)
+        alwaysShowWindowTitles = defaults.bool(forKey: Keys.alwaysShowWindowTitles)
         drawerCapsuleAlwaysOpensDrawer = defaults.bool(forKey: Keys.drawerCapsuleAlwaysOpensDrawer)
         // 有意**不**进上面的 register：缺键即 false = 老用户维持关。
         // 全新安装那一次由 `seedWindowLiftEnabledForFreshInstall()` 显式写成 true——
@@ -553,6 +560,14 @@ final class AppSettingsStore: ObservableObject {
         defaults.set(value, forKey: Keys.frontWindowBar)
     }
 
+    func setAlwaysShowWindowTitles(_ value: Bool) {
+        guard alwaysShowWindowTitles != value else { return }
+        changeLayout(.labelWidth) {
+            alwaysShowWindowTitles = value
+            defaults.set(value, forKey: Keys.alwaysShowWindowTitles)
+        }
+    }
+
     func setDrawerCapsuleAlwaysOpensDrawer(_ value: Bool) {
         guard drawerCapsuleAlwaysOpensDrawer != value else { return }
         drawerCapsuleAlwaysOpensDrawer = value
@@ -745,6 +760,7 @@ private enum Keys {
     static let windowLabelWidth = "com.tungsten.edge.windowLabelWidth.points"
     static let fixedWindowLabelWidth = "com.tungsten.edge.windowLabelWidth.fixed"
     static let windowLabelMode = "com.tungsten.edge.windowLabelMode"
+    static let alwaysShowWindowTitles = "com.tungsten.edge.alwaysShowWindowTitles"
     /// Legacy four-tier raw string. **Read once for migration, never written or removed.**
     static let dockSize = "com.tungsten.edge.dockSize"
     static let hoverStyle = "com.tungsten.edge.hoverStyle"
