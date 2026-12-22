@@ -19,6 +19,11 @@ TEST_LOG="${TMPDIR:-/tmp}/tungsten-edge-package-tests.log"
 
 DEVELOPER_ID_APPLICATION="${DEVELOPER_ID_APPLICATION:-Developer ID Application: Suzhou Mubai Creativity Design Co., Ltd. (DRPT2MJQD5)}"
 NOTARY_KEYCHAIN_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-tungsten-edge-notary}"
+# SKIP_SPARKLE=1: a private build for a fork or personal use. The app is shipped with updates
+# turned off (no SUFeedURL / SUPublicEDKey, TEDisableUpdates = YES), so it never offers or
+# installs a release from the official feed, and the appcast signature step is skipped, so the
+# Sparkle EdDSA private key is not needed. Signing and notarization are unchanged.
+SKIP_SPARKLE="${SKIP_SPARKLE:-0}"
 
 TEMP_ROOT=""
 
@@ -167,19 +172,30 @@ verify_developer_id_signature() {
 verify_sparkle_configuration() {
   local app="$1"
   local plist="$app/Contents/Info.plist"
-  local feed key
+  local feed key disabled
 
   feed="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist" 2>/dev/null || true)"
   key="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist" 2>/dev/null || true)"
-  [[ "$feed" == https://* ]] || die "signed app has no https SUFeedURL (got: ${feed:-<missing>})"
-  [[ -n "$key" ]] || die "signed app has no SUPublicEDKey"
+  disabled="$(/usr/libexec/PlistBuddy -c 'Print :TEDisableUpdates' "$plist" 2>/dev/null || true)"
+  if [[ "$SKIP_SPARKLE" == "1" ]]; then
+    [[ -z "$feed" && -z "$key" ]] || die "SKIP_SPARKLE build still carries a Sparkle feed or public key"
+    [[ "$disabled" == "true" ]] || die "SKIP_SPARKLE build is missing TEDisableUpdates = YES"
+  else
+    [[ "$feed" == https://* ]] || die "signed app has no https SUFeedURL (got: ${feed:-<missing>})"
+    [[ -n "$key" ]] || die "signed app has no SUPublicEDKey"
+    [[ "$disabled" != "true" ]] || die "signed app has updates turned off (TEDisableUpdates) without SKIP_SPARKLE=1"
+  fi
 
   # The updater must be signed by us too, or Sparkle refuses to launch it.
   local updater="$app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"
   [[ -d "$updater" ]] || die "signed app is missing Sparkle's Updater.app"
   verify_developer_id_signature "$updater" "Sparkle Updater.app" yes
 
-  printf '    Sparkle: feed=%s, public key present\n' "$feed"
+  if [[ "$SKIP_SPARKLE" == "1" ]]; then
+    printf '    Sparkle: updates turned off (SKIP_SPARKLE=1)\n'
+  else
+    printf '    Sparkle: feed=%s, public key present\n' "$feed"
+  fi
 }
 
 verify_app() {
@@ -257,6 +273,7 @@ EXPECTED_TEAM_ID="${EXPECTED_TEAM_ID%)}"
 IDENTITIES="$(security find-identity -v -p codesigning 2>&1)"
 grep -Fq "\"$DEVELOPER_ID_APPLICATION\"" <<<"$IDENTITIES" || die "Developer ID Application identity is not installed or not valid: $DEVELOPER_ID_APPLICATION"
 
+[[ "$SKIP_SPARKLE" == "0" || "$SKIP_SPARKLE" == "1" ]] || die "SKIP_SPARKLE must be 0 or 1 (got: $SKIP_SPARKLE)"
 [[ -n "$NOTARY_KEYCHAIN_PROFILE" ]] || die "NOTARY_KEYCHAIN_PROFILE is required"
 if ! NOTARY_PREFLIGHT="$(xcrun notarytool history --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" --output-format json 2>&1)"; then
   die "notarytool profile '$NOTARY_KEYCHAIN_PROFILE' is missing, invalid, or unavailable"
@@ -282,6 +299,7 @@ require_resolved_value EXECUTABLE_NAME "$EXECUTABLE_NAME"
 echo "==> Release $VERSION ($BUILD_NUMBER)"
 echo "==> Signing identity: $DEVELOPER_ID_APPLICATION"
 echo "==> Notary profile: $NOTARY_KEYCHAIN_PROFILE"
+[[ "$SKIP_SPARKLE" == "1" ]] && echo "==> SKIP_SPARKLE=1: private build, updates turned off, no appcast signature"
 
 # Release gates (2026-09-05). Both run before anything is built or replaced, and neither
 # has a skip switch on purpose: a missing zh-Hans key is invisible at compile time and
@@ -336,6 +354,18 @@ ditto "$BUILT_APP" "$APP"
 # GPL-3.0 requires the license text to accompany the binary. It must be added
 # before signing because modifying a signed bundle invalidates its signature.
 cp "$LICENSE_FILE" "$APP/Contents/Resources/LICENSE"
+
+# Same reason as the license: the Info.plist edit has to happen before signing.
+if [[ "$SKIP_SPARKLE" == "1" ]]; then
+  echo "==> Turning off updates in the staged app (SKIP_SPARKLE=1)"
+  APP_PLIST="$APP/Contents/Info.plist"
+  for sparkle_key in SUFeedURL SUPublicEDKey; do
+    /usr/libexec/PlistBuddy -c "Delete :$sparkle_key" "$APP_PLIST" 2>/dev/null || true
+  done
+  plutil -replace SUEnableAutomaticChecks -bool NO "$APP_PLIST"
+  plutil -replace SUAutomaticallyUpdate -bool NO "$APP_PLIST"
+  plutil -replace TEDisableUpdates -bool YES "$APP_PLIST"
+fi
 
 # Strip the staged copy only; the DerivedData original and its dSYM stay untouched.
 echo "==> Stripping the main executable"
@@ -424,10 +454,14 @@ echo "==> Checksums"
 # The private key lives only in the login keychain of whoever runs this script; if it is
 # gone, every already-installed copy loses auto-update permanently (a new key means a new
 # SUPublicEDKey, which only reaches users through a manual reinstall). See Docs/29.
-echo "==> Sparkle update signature (paste into appcast.xml)"
-SIGN_UPDATE="$(find "$DD/SourcePackages/artifacts" -name sign_update -type f 2>/dev/null | head -n 1)"
-[[ -x "$SIGN_UPDATE" ]] || die "sign_update not found under $DD/SourcePackages/artifacts (was the Sparkle package resolved?)"
-"$SIGN_UPDATE" "$ZIP" || die "sign_update failed - is the Sparkle EdDSA private key in this keychain?"
+if [[ "$SKIP_SPARKLE" == "1" ]]; then
+  echo "==> Sparkle update signature skipped (SKIP_SPARKLE=1)"
+else
+  echo "==> Sparkle update signature (paste into appcast.xml)"
+  SIGN_UPDATE="$(find "$DD/SourcePackages/artifacts" -name sign_update -type f 2>/dev/null | head -n 1)"
+  [[ -x "$SIGN_UPDATE" ]] || die "sign_update not found under $DD/SourcePackages/artifacts (was the Sparkle package resolved?)"
+  "$SIGN_UPDATE" "$ZIP" || die "sign_update failed - is the Sparkle EdDSA private key in this keychain?"
+fi
 
 # Replace published artifacts only after every verification has passed.
 rm -rf "$DIST"

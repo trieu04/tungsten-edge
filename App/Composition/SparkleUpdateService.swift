@@ -116,6 +116,13 @@ final class SparkleUpdateService: NSObject, ObservableObject, UpdateControlling 
     /// 不向系统申请权限是同一条理由。
     func start() {
         guard controller == nil else { return }
+        // A private build (`SKIP_SPARKLE=1 Scripts/package_release.sh`) carries no feed and no
+        // public key, so the updater stays off: no background checks, and the menu row and the
+        // Settings button stay disabled because `canCheckForUpdates` keeps its `false`.
+        guard !Self.updatesDisabled(in: Bundle.main.infoDictionary) else {
+            logger.info("updates are turned off in this build (TEDisableUpdates)")
+            return
+        }
         // updaterDelegate 也是自己：状态栏那个提示要在**用户做出选择之后**才撤，
         // 而「装了 / 跳过了」「这一轮没找到更新」只有 updater 侧的回调会说。
         let controller = SPUStandardUpdaterController(
@@ -139,6 +146,11 @@ final class SparkleUpdateService: NSObject, ObservableObject, UpdateControlling 
                 self.canCheckForUpdates = value
             }
         }
+    }
+
+    /// `TEDisableUpdates` in Info.plist: set by `package_release.sh` when `SKIP_SPARKLE=1`.
+    nonisolated static func updatesDisabled(in info: [String: Any]?) -> Bool {
+        info?["TEDisableUpdates"] as? Bool == true
     }
 
     /// 用户主动检查。Sparkle 自带全套界面（有新版 / 已是最新 / 查不到），
