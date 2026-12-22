@@ -166,8 +166,14 @@ extension PanelCoordinator {
             }
         labelSizingSubscription = heightResizePresentation.deferredChanges(from:
             Publishers.Merge(
-                settingsStore.$windowLabelWidth.removeDuplicates().dropFirst().map { _ in () },
-                settingsStore.$windowLabelMode.removeDuplicates().dropFirst().map { _ in () }
+                Publishers.Merge(
+                    settingsStore.$windowLabelWidth.removeDuplicates().dropFirst().map { _ in () },
+                    settingsStore.$windowLabelMode.removeDuplicates().dropFirst().map { _ in () }
+                ),
+                Publishers.Merge(
+                    settingsStore.$alwaysShowWindowTitles.removeDuplicates().dropFirst().map { _ in () },
+                    settingsStore.$groupedTaskbarLayout.removeDuplicates().dropFirst().map { _ in () }
+                )
             ))
             .sink { [weak self] in
                 guard let self else { return }

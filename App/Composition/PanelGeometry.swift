@@ -116,6 +116,8 @@ struct PanelLayoutMetrics: Equatable {
     var capsuleGap: CGFloat
     var minimumDockWidth: CGFloat
     var minimumDrawerExtent: CGFloat
+    /// The drawer capsule sits left of the bar instead of right (`AppSettingsStore.groupedTaskbarLayout`).
+    var capsuleOnLeading: Bool = false
 
     /// Fixed; never scales with the bar height (see `DockPanelHeight.metrics`).
     static let shadowPadding: CGFloat = 20
@@ -432,7 +434,9 @@ enum PanelGeometry {
         let trailing = metrics.capsuleGap + metrics.capsuleWidth
         let maxWidth = screen.frame.width - 2 * metrics.outerMargin - trailing
         let panelWidth = max(min(contentWidth, maxWidth), metrics.minimumDockWidth)
-        let x = screen.frame.minX + (screen.frame.width - (panelWidth + trailing)) / 2
+        let groupX = screen.frame.minX + (screen.frame.width - (panelWidth + trailing)) / 2
+        // Capsule on the left: the group is the same width, the bar just starts after the capsule.
+        let x = metrics.capsuleOnLeading ? groupX + trailing : groupX
         return CGRect(
             x: x - metrics.shadowPadding,
             y: screen.frame.minY + metrics.bottomGap - metrics.shadowPadding,
@@ -446,7 +450,9 @@ enum PanelGeometry {
         on screen: PanelScreenGeometry,
         metrics: PanelLayoutMetrics = .tungstenEdge
     ) -> CGRect {
-        let rawX = dockFrame.maxX - metrics.shadowPadding + metrics.capsuleGap
+        let rawX = metrics.capsuleOnLeading
+            ? dockFrame.minX + metrics.shadowPadding - metrics.capsuleGap - metrics.capsuleWidth
+            : dockFrame.maxX - metrics.shadowPadding + metrics.capsuleGap
         let rawY = dockFrame.minY + metrics.shadowPadding + (metrics.panelHeight - metrics.capsuleWidth) / 2
         let clampedX = min(max(rawX, screen.frame.minX), screen.frame.maxX - metrics.capsuleWidth)
         let clampedY = min(max(rawY, screen.frame.minY), screen.frame.maxY - metrics.capsuleWidth)

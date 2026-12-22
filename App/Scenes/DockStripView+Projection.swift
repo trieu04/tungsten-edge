@@ -24,7 +24,8 @@ extension DockStripView {
         // including drag callbacks captured by that body, consumes the same immutable projection.
         // The Trash chip stands in for Finder's Trash window, so that window gets no card of its own.
         // Built once per snapshot for every bar (`StripRefreshHub.stripItems`).
-        let (trashAbsorbed, snapshotItems) = stripFeed.hub.stripItems(showTrash: settingsStore.showTrash)
+        let (trashAbsorbed, snapshotItems) = stripFeed.hub.stripItems(
+            showTrash: settingsStore.showTrash, alwaysShowsTitle: settingsStore.alwaysShowWindowTitles)
         let snapshotBundleIDs = Set(snapshotItems.compactMap(\.bundleIdentifier))
         let hiddenBundleIDs = Set(snapshotItems.compactMap { item in
             item.status == "hidden" ? item.bundleIdentifier : nil
@@ -188,18 +189,41 @@ extension DockStripView {
         // 也**必须在「拖出即合拢」的剔除之前**——拖走一张卡会让剩下的卡重算公共段，标签当场变长，
         // 拖到一半文字跳动。
         let labelTitleByChipID = Self.labelTitles(for: renderedLive, heldTitles: runtime.heldLabelTitlesByChipID)
+        // Grouped layout (Settings → Taskbar): icons first (Finder leading), window bars after.
+        // Render-only, like the per-display filter above: `liveOrderIDs` keeps the natural order.
+        let groupedLive: (icons: [StripEntry], bars: [StripEntry])? = {
+            guard settingsStore.groupedTaskbarLayout else { return nil }
+            let iconOnly = settingsStore.windowLabelMode == .iconOnly
+            return StripGroupedLayout.split(renderedLive) { entry in
+                guard case let .window(item) = entry else { return .icon }
+                let bid = item.bundleIdentifier
+                // Same rule as `ChipView.wouldShowTitle`: a messaging app's own windows carry titles too.
+                let titled = item.showsTitle || (bid.map { messagingStore.contains($0) } ?? false)
+                let rendersAsBar = !iconOnly && !item.isAppLevelFallback && titled
+                return StripGroupedLayout.kind(isFinder: FinderTaskbarPolicy.isFinder(bid), rendersAsBar: rendersAsBar)
+            }
+        }()
+        let arrangedLive = groupedLive.map { $0.icons + $0.bars } ?? renderedLive
         // 让位空档（从访达拖应用进条的悬停预览）。**注入点必须在这里**：顺序层
         // （`stripOrderStore.reconciled`）和多屏过滤都已经跑完，所以空档进不了 `liveOrderIDs`
         // 和 `appKeys`——顺序层一旦记住这个幽灵 id，就会在它消失后按 5s 缺席锚点继续为它留位。
         // 规矩与多屏过滤同源：只在顺序层之后动渲染数组。
-        let liveWithGhost: [StripEntry] = {
-            guard let ghost = externalDropGhost, case let .live(bundleID) = ghost.zone else { return renderedLive }
+        let (liveWithGhost, ghostIndex): ([StripEntry], Int?) = {
+            guard let ghost = externalDropGhost, case let .live(bundleID) = ghost.zone else { return (arrangedLive, nil) }
             // 序号是上一帧按卡帧算的，这一帧 live 区可能已经少了一张卡（应用退出 / 换屏过滤），
             // 所以必须夹住——`insert(at:)` 越界是直接崩。
-            let index = min(max(ghost.insertIndex, 0), renderedLive.count)
-            var next = renderedLive
+            let index = min(max(ghost.insertIndex, 0), arrangedLive.count)
+            var next = arrangedLive
             next.insert(.externalDropGhost(key: bundleID), at: index)
-            return next
+            return (next, index)
+        }()
+        // Grouped layout: the live zone becomes two zones (icons | bars) with a divider between.
+        // The ghost is an app icon, so it counts on the icon side when it lands there.
+        let liveZones: [[StripEntry]] = {
+            guard let groupedLive else { return [liveWithGhost] }
+            var iconCount = groupedLive.icons.count
+            if let ghostIndex, ghostIndex <= iconCount { iconCount += 1 }
+            return [Array(liveWithGhost.prefix(iconCount)), Array(liveWithGhost.dropFirst(iconCount))]
         }()
         // The folder-zone gap (a folder dragged in from Finder) goes in after the store order for
         // the same reason: it is a render artifact, never a pinned path. Clamped like the live one.
@@ -221,9 +245,11 @@ extension DockStripView {
         // The shelf is the last cell of the pinned-app (messaging) zone and shares its divider.
         // Folders sit at the bar's tail in one zone with the Trash, as on the native Dock: no
         // divider between them.
-        let headEntries = messaging + (settingsStore.showShelf ? [StripEntry.shelf] : [])
+        // Grouped layout: the shelf leads the bar (tools on the far left), then the messaging apps.
+        let shelfEntries = settingsStore.showShelf ? [StripEntry.shelf] : []
+        let headEntries = settingsStore.groupedTaskbarLayout ? shelfEntries + messaging : messaging + shelfEntries
         let tailEntries = pinnedEntries + (settingsStore.showTrash ? [StripEntry.trash] : [])
-        var zones = [headEntries, liveWithGhost, tailEntries]
+        var zones = ([headEntries] + liveZones + [tailEntries])
             .map { zone in zone.filter { $0.id != collapsedEntryID } }
             .filter { !$0.isEmpty }
         var entries: [StripEntry] = []

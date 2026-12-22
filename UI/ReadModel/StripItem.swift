@@ -67,7 +67,9 @@ struct StripItem: Hashable {
 
     /// Builds a chip from one or more window records. ≥2 records means a 原生标签组
     /// (same app + identical frame) collapsed into a single chip.
-    init(members: [WindowRecord], sameAppCardCount: Int = 1) {
+    /// `alwaysShowsTitle`: Settings → "Always show window titles" — every real window card shows
+    /// its title, not only apps with two or more cards. App-level cards (`app-*`) stay icons.
+    init(members: [WindowRecord], sameAppCardCount: Int = 1, alwaysShowsTitle: Bool = false) {
         // Stable SwiftUI identity = 该组的稳定 token（`groupID`）。它【不随激活标签的 CGWindowID
         // 变化】，也不随成员增删（后台标签来去、最小化离开 AX）而变 → 合并卡永不换身份证、不跳不裂。
         // 同组所有成员的 groupID 相同，取首个即可；app-* 兜底卡的 groupID = 自身 id（自成一组）。
@@ -93,8 +95,8 @@ struct StripItem: Hashable {
         self.appID = representative.appID.rawValue
         self.bundleIdentifier = representative.bundleIdentifier
         self.sameAppCardCount = sameAppCardCount
-        self.showsTitle = sameAppCardCount >= 2
         self.isAppLevelFallback = token.hasPrefix("app-")
+        self.showsTitle = alwaysShowsTitle ? !self.isAppLevelFallback : sameAppCardCount >= 2
         self.canMinimize = self.isAppLevelFallback == false
         self.canHide = true
         self.canClose = self.isAppLevelFallback == false
@@ -123,7 +125,7 @@ struct StripItem: Hashable {
             && memberWindowIDs == other.memberWindowIDs
     }
 
-    static func items(from snapshot: DockSnapshot) -> [StripItem] {
+    static func items(from snapshot: DockSnapshot, alwaysShowsTitle: Bool = false) -> [StripItem] {
         let records = snapshot.orderedWindowIDs.compactMap { snapshot.windows[$0] }
 
         // Collapse 原生标签组 (same app + identical frame) into one slot, preserving
@@ -144,7 +146,8 @@ struct StripItem: Hashable {
             .mapValues(\.count)
 
         return slots.map { members in
-            StripItem(members: members, sameAppCardCount: countByApp[appGroupingKey(for: members[0])] ?? 1)
+            StripItem(members: members, sameAppCardCount: countByApp[appGroupingKey(for: members[0])] ?? 1,
+                      alwaysShowsTitle: alwaysShowsTitle)
         }
     }
 
@@ -326,5 +329,37 @@ enum StripOrdering {
             }
             return false
         }
+    }
+}
+
+/// Settings → Taskbar → "Group icons and windows" (`AppSettingsStore.groupedTaskbarLayout`).
+///
+/// A render-only split of the live zone, applied after the order layer (`StripOrderStore`) and the
+/// per-display filter, the same rule as the drop ghost: the order layer still sees the natural
+/// live order, so turning the setting off brings back the exact order the user had.
+/// Within each group the remembered order is kept (stable partition).
+enum StripGroupedLayout {
+    enum Kind: Equatable {
+        /// Finder's app-level / icon card: first of all icons.
+        case finderIcon
+        /// Any other card drawn as a plain icon: kept-app placeholders, running apps with no
+        /// window, and window cards that carry no title.
+        case icon
+        /// A window card drawn as a titled bar.
+        case bar
+    }
+
+    static func kind(isFinder: Bool, rendersAsBar: Bool) -> Kind {
+        if rendersAsBar { return .bar }
+        return isFinder ? .finderIcon : .icon
+    }
+
+    /// Finder's icons, then every other icon, then the window bars; relative order kept in each.
+    static func split<T>(_ entries: [T], kind: (T) -> Kind) -> (icons: [T], bars: [T]) {
+        let kinds = entries.map(kind)
+        let finder = zip(entries, kinds).filter { $0.1 == .finderIcon }.map(\.0)
+        let icons = zip(entries, kinds).filter { $0.1 == .icon }.map(\.0)
+        let bars = zip(entries, kinds).filter { $0.1 == .bar }.map(\.0)
+        return (finder + icons, bars)
     }
 }

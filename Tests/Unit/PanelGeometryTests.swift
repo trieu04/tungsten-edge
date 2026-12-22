@@ -637,6 +637,33 @@ final class PanelGeometryTests: XCTestCase {
         }
     }
 
+    func testLeadingCapsuleSitsLeftOfTheBarAndTheGroupStaysCentered() {
+        let screen = screen(frame: CGRect(x: -1512, y: -400, width: 1512, height: 982))
+        for height in sampleHeights {
+            var m = height.metrics
+            m.capsuleOnLeading = true
+            let dock = PanelGeometry.dockTargetFrame(contentWidth: 620, on: screen, metrics: m)
+            let capsule = PanelGeometry.capsuleTargetFrame(forDock: dock, on: screen, metrics: m)
+            let barVisible = dock.insetBy(dx: m.shadowPadding, dy: m.shadowPadding)
+            let capsuleVisible = capsule.insetBy(dx: m.shadowPadding, dy: m.shadowPadding)
+            XCTAssertEqual(barVisible.minX - capsuleVisible.maxX, m.capsuleGap, accuracy: 0.5, "\(height.points)pt 胶囊间距")
+            XCTAssertEqual((capsuleVisible.minX + barVisible.maxX) / 2, screen.frame.midX, accuracy: 0.5, "\(height.points)pt 整组居中")
+            XCTAssertEqual(capsule.midY, dock.midY, accuracy: 0.5, "\(height.points)pt 胶囊垂直对齐")
+        }
+    }
+
+    func testLeadingCapsuleFullBarKeepsOuterMargins() {
+        let screen = screen(frame: CGRect(x: -1512, y: -400, width: 1512, height: 982))
+        var m = DockPanelHeight.native.metrics
+        m.capsuleOnLeading = true
+        let dock = PanelGeometry.dockTargetFrame(contentWidth: 10_000, on: screen, metrics: m)
+        let capsule = PanelGeometry.capsuleTargetFrame(forDock: dock, on: screen, metrics: m)
+        let barVisible = dock.insetBy(dx: m.shadowPadding, dy: m.shadowPadding)
+        let capsuleVisible = capsule.insetBy(dx: m.shadowPadding, dy: m.shadowPadding)
+        XCTAssertEqual(capsuleVisible.minX - screen.frame.minX, m.outerMargin, accuracy: 0.5)
+        XCTAssertEqual(screen.frame.maxX - barVisible.maxX, m.outerMargin, accuracy: 0.5)
+    }
+
     func testLiftTargetTracksBarHeight() {
         // 最大化避让的 taskbarTop = 屏幕底 + bottomGap + panelHeight，条高一变必须跟着变，
         // 否则被抬起的窗口底边和新任务条对不上。

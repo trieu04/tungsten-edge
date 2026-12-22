@@ -36414,6 +36414,306 @@
           }
         }
       }
+    },
+    "Always show window titles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always show window titles"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终显示窗口标题"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一律顯示視窗標題"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウインドウタイトルを常に表示"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenstertitel immer anzeigen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toujours afficher les titres de fenêtres"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar siempre los títulos de ventana"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar siempre los títulos de ventana"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre mostrar títulos de janela"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar sempre os títulos das janelas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra sempre i titoli delle finestre"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "윈도우 제목 항상 보기"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда показывать названия окон"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pencere başlıklarını her zaman göster"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "विंडो शीर्षक हमेशा दिखाएँ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luôn hiển thị tiêu đề cửa sổ"
+          }
+        }
+      }
+    },
+    "Group icons on the left, windows in the middle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group icons on the left, windows in the middle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图标归到左侧，窗口放在中间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圖像歸到左側，視窗放在中間"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンを左に、ウインドウを中央にまとめる"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbole links, Fenster in der Mitte gruppieren"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icônes à gauche, fenêtres au milieu"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iconos a la izquierda, ventanas en el centro"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Íconos a la izquierda, ventanas en el centro"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ícones à esquerda, janelas no meio"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ícones à esquerda, janelas ao centro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icone a sinistra, finestre al centro"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘은 왼쪽, 윈도우는 가운데에 모으기"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Значки слева, окна посередине"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simgeler solda, pencereler ortada"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आइकन बाईं ओर, विंडो बीच में"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gom biểu tượng sang trái, cửa sổ ở giữa"
+          }
+        }
+      }
+    },
+    "Drawer and shelf on the far left, then Finder and app icons, then open windows as bars.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drawer and shelf on the far left, then Finder and app icons, then open windows as bars."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽屉和中转站在最左边，接着是访达和应用图标，然后是以长条显示的打开窗口。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽屜和置物架在最左邊，接著是Finder和App圖像，然後是以長條顯示的已打開視窗。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドロワーとシェルフを左端に、続いてFinderとアプリアイコン、その後に開いているウインドウをバーで表示します。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schublade und Ablagefach ganz links, dann Finder und App-Symbole, dann offene Fenster als Leisten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiroir et étagère tout à gauche, puis le Finder et les icônes d’apps, puis les fenêtres ouvertes sous forme de barres."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cajón y estante a la izquierda del todo, luego Finder y los iconos de apps, y después las ventanas abiertas como barras."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cajón y estante en el extremo izquierdo, luego Finder y los íconos de apps, y después las ventanas abiertas como barras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaveta e prateleira na extrema esquerda, depois o Finder e os ícones de apps, depois as janelas abertas como barras."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaveta e prateleira na ponta esquerda, depois o Finder e os ícones das aplicações, depois as janelas abertas como barras."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cassetto e mensola all’estrema sinistra, poi il Finder e le icone delle app, poi le finestre aperte come barre."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서랍과 선반은 맨 왼쪽, 그다음 Finder와 앱 아이콘, 그다음 열린 윈도우를 막대로 표시합니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ящик и полка слева, затем Finder и значки приложений, затем открытые окна в виде полос."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çekmece ve raf en solda, ardından Finder ve uygulama simgeleri, sonra açık pencereler çubuk olarak."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ड्रॉअर और शेल्फ़ सबसे बाईं ओर, फिर Finder और ऐप आइकन, फिर खुली विंडो बार के रूप में।"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ngăn kéo và Kệ ở ngoài cùng bên trái, tiếp theo là Finder và biểu tượng ứng dụng, rồi đến các cửa sổ đang mở dạng thanh."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

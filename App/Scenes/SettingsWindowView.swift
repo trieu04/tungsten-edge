@@ -184,6 +184,23 @@ struct SettingsWindowContent: View {
                                 windowLabelWidthControls
                             }
                         }
+                        HStack {
+                            Text("Always show window titles")
+                            Spacer(minLength: 12)
+                            alwaysShowWindowTitlesToggle
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Group icons on the left, windows in the middle")
+                                Spacer(minLength: 12)
+                                groupedTaskbarLayoutToggle
+                                    .toggleStyle(.switch)
+                                    .labelsHidden()
+                            }
+                            groupedTaskbarLayoutNote
+                        }
                     } header: {
                         Text("Taskbar")
                     }
@@ -269,6 +286,28 @@ struct SettingsWindowContent: View {
                             }
                         }
                         .padding(.vertical, 11)
+                        Divider().opacity(0.5)
+                        groupRow {
+                            Text("Always show window titles")
+                        } control: {
+                            alwaysShowWindowTitlesToggle
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .labelsHidden()
+                        }
+                        Divider().opacity(0.5)
+                        VStack(alignment: .leading, spacing: 0) {
+                            groupRow {
+                                Text("Group icons on the left, windows in the middle")
+                            } control: {
+                                groupedTaskbarLayoutToggle
+                                    .toggleStyle(.switch)
+                                    .controlSize(.small)
+                                    .labelsHidden()
+                            }
+                            groupedTaskbarLayoutNote
+                                .padding(.bottom, 11)
+                        }
                     }
                 }
                 settingsSection("Keyboard Shortcuts") {
@@ -499,6 +538,36 @@ struct SettingsWindowContent: View {
                 set: store.setFullscreenIntentEnabled
             )
         )
+    }
+
+    /// Off: an app shows titles only once it has two or more window cards. On: every window card
+    /// is a titled bar. Icon only still wins, so the switch is greyed out there.
+    private var alwaysShowWindowTitlesToggle: some View {
+        Toggle(
+            "Always show window titles",
+            isOn: binding(
+                get: { store.alwaysShowWindowTitles },
+                set: store.setAlwaysShowWindowTitles
+            )
+        )
+        .disabled(store.windowLabelMode == .iconOnly)
+    }
+
+    private var groupedTaskbarLayoutToggle: some View {
+        Toggle(
+            "Group icons on the left, windows in the middle",
+            isOn: binding(
+                get: { store.groupedTaskbarLayout },
+                set: store.setGroupedTaskbarLayout
+            )
+        )
+    }
+
+    private var groupedTaskbarLayoutNote: some View {
+        Text("Drawer and shelf on the far left, then Finder and app icons, then open windows as bars.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var drawerCapsuleAlwaysOpensDrawerToggle: some View {

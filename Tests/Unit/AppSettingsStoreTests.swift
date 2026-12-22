@@ -235,6 +235,27 @@ final class AppSettingsStoreTests: XCTestCase {
         XCTAssertTrue(AppSettingsStore(defaults: defaults).frontWindowBar)
     }
 
+    @MainActor
+    func testAlwaysShowWindowTitlesDefaultsToOffAndPersists() {
+        let defaults = makeDefaults()
+        let store = AppSettingsStore(defaults: defaults)
+        XCTAssertFalse(store.alwaysShowWindowTitles)
+        store.setAlwaysShowWindowTitles(true)
+        XCTAssertTrue(AppSettingsStore(defaults: defaults).alwaysShowWindowTitles)
+    }
+
+    @MainActor
+    func testGroupedTaskbarLayoutDefaultsToOffPersistsAndMovesTheCapsule() {
+        let defaults = makeDefaults()
+        let store = AppSettingsStore(defaults: defaults)
+        XCTAssertFalse(store.groupedTaskbarLayout)
+        XCTAssertFalse(store.panelLayoutMetrics.capsuleOnLeading)
+        store.setGroupedTaskbarLayout(true)
+        let reloaded = AppSettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.groupedTaskbarLayout)
+        XCTAssertTrue(reloaded.panelLayoutMetrics.capsuleOnLeading)
+    }
+
     func testDrawerCapsuleAlwaysOpensDrawerDefaultsToOffAndPersists() {
         let key = "com.tungsten.edge.drawerCapsule.alwaysOpensDrawer"
         let defaults = makeDefaults()
