@@ -413,6 +413,7 @@ struct DockStripView: View {
             updateStripPresence()                 // 进出条：让位复原 / 合拢，认领换手——要在门控之前判
             guard ownsActiveDrag else { return }   // 别的屏上那条正拖着：本条不写回任何东西
             updateDrawerToMessagingRelease(projection: projection)
+            updateStripToPinned(projection: projection)
             updateDrawerToStripConvert(projection: projection)
             updateStripBlockReorder(projection: projection)
             updateLiveReorder(projection: projection)
@@ -958,6 +959,27 @@ struct DockStripView: View {
             minimumWidth: minimumWidth)
     }
 
+    /// A card of the live zone (Finder and app placeholders included) held over the pinned zone is
+    /// pinned as a preview, and unpinned when it leaves; releasing it there makes it stay. An app
+    /// already pinned is left alone: its extra windows are cards of their own.
+    ///
+    /// The way in is tight (4pt past the icons, inside the 13pt divider gap) so that reordering the
+    /// first live card does not pin it; the way out has the 24pt slack every zone here has.
+    private func updateStripToPinned(projection: StripProjection) {
+        let dc = dragController
+        guard let point = stripPoint(from: dc.globalLocation),
+              let zone = pinnedZone(projection: projection, minimumWidth: 0) else { return }
+        if let entryZone = dc.pinPreviewEntryZone {
+            let isInside = zone.insetBy(dx: -24, dy: -24).contains(point)
+                || entryZone.insetBy(dx: -24, dy: -24).contains(dc.globalLocation)
+            if !isInside || dc.isOverDropZone { dc.revertStripToMessaging() }
+            return
+        }
+        guard let p = dc.draggingPayload, p.source == .strip, !dc.isOverDropZone,
+              zone.insetBy(dx: -4, dy: -8).contains(point) else { return }
+        dc.convertStripToMessaging(entryZone: stripFrameToScreen(zone))
+    }
+
     /// 消息区内重排：命中其他消息 chip 帧（外扩 6pt 盖住格间空隙）,按左/右半落位。
     /// 按区内显示序遍历取最左（dict 顺序不定,外扩后相邻帧会重叠——同抽屉）。悬在投放区（胶囊/抽屉）时不重排。
     private func updateMessagingReorder(messagingIDs: [String]) {
@@ -1041,7 +1063,7 @@ struct DockStripView: View {
     private func syncReleasedMessagingCarrier(projection: StripProjection) {
         let dc = dragController
         let entry: StripEntry? = {
-            guard dc.isReleasedToMessaging, let p = dc.draggingPayload, p.source == .messaging else { return nil }
+            guard dc.isReleasedToMessaging || dc.pinPreviewEntryZone != nil, let p = dc.draggingPayload, p.source == .messaging else { return nil }
             return projection.messaging.first { $0.id == "msg-app-\(p.bundleID)" }
         }()
         guard entry?.id != carriedMessagingChipID else { return }
@@ -1451,8 +1473,7 @@ struct DockStripView: View {
                     LauncherChip(bundleID: bid,
                                  isRunning: running,
                                  isHidden: running && projection.hiddenBundleIDs.contains(bid),
-                                 finderHasRealWindow: false,   // 访达进不了消息区
-
+                                 finderHasRealWindow: projection.hasRealWindow(bundleID: bid),
                                  isLaunching: runtime.launchingBundleIDs.contains(bid),
                                  scale: dockScale,
                                  layout: .bar,

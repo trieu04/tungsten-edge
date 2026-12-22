@@ -114,5 +114,6 @@ final class MessagingMainWindowDecisionTests: XCTestCase {
         XCTAssertTrue(folds(telegram, false, false))
         XCTAssertFalse(folds(telegram, true, false))
         XCTAssertTrue(folds(telegram, true, true))
+        XCTAssertFalse(folds(FinderTaskbarPolicy.bundleID, false, false))
     }
 }

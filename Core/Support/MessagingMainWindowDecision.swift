@@ -45,7 +45,7 @@ enum MessagingMainWindowDecision {
     /// every window is a bar in the windows group, pinned apps' included, so the icon is the app alone.
     /// Icon-only labels draw no bars: a second icon per app would say nothing, so it still folds there.
     static func foldsMainWindow(bundleID: String, groupsWindows: Bool, iconOnlyLabels: Bool) -> Bool {
-        !groupsWindows || iconOnlyLabels
+        FinderTaskbarPolicy.hasMainWindow(bundleID) && (!groupsWindows || iconOnlyLabels)
     }
 
     /// - Parameters:
