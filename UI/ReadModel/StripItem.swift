@@ -333,7 +333,8 @@ enum StripOrdering {
 }
 
 /// The groups of the bar the user can put in any order (Settings → Taskbar → "Group order").
-/// The drawer capsule is not one of them: it is a panel of its own beside the bar.
+/// The drawer capsule is not one of them: it is a panel of its own beside the bar, so it only has a
+/// side (`AppSettingsStore.drawerOnLeadingSide`).
 enum TaskbarGroup: String, CaseIterable {
     case shelf
     /// Apps pinned to the bar (`MessagingAppStore`).

@@ -125,8 +125,17 @@ final class AppSettingsStore: ObservableObject {
     @Published private(set) var groupWindows: Bool
     /// Settings → Taskbar → "Group order", left to right. Always holds every `TaskbarGroup` once.
     @Published private(set) var taskbarGroupOrder: [TaskbarGroup]
+    /// Settings → Taskbar → "Drawer position": the capsule sits left of the bar instead of right.
+    @Published private(set) var drawerOnLeadingSide: Bool
     var visibleTaskbarGroups: [TaskbarGroup] {
         TaskbarGroup.visible(in: taskbarGroupOrder, groupsWindows: groupWindows, showsShelf: showShelf)
+    }
+    /// Panel geometry for the current height and layout. Every reader of the capsule position goes
+    /// through this, never `dockPanelHeight.metrics` alone.
+    var panelLayoutMetrics: PanelLayoutMetrics {
+        var metrics = dockPanelHeight.metrics
+        metrics.capsuleOnLeading = drawerOnLeadingSide
+        return metrics
     }
     var fixedWindowLabelWidth: Bool { windowLabelMode == .fixedWidth }
     /// The saved width drives only Fixed width. Automatic keeps the default ceiling: the slider is
@@ -222,6 +231,7 @@ final class AppSettingsStore: ObservableObject {
         frontWindowBar = defaults.bool(forKey: Keys.frontWindowBar)
         alwaysShowWindowTitles = defaults.bool(forKey: Keys.alwaysShowWindowTitles)
         groupWindows = defaults.bool(forKey: Keys.groupWindows)
+        drawerOnLeadingSide = defaults.bool(forKey: Keys.drawerOnLeadingSide)
         taskbarGroupOrder = TaskbarGroup.order(fromSaved: defaults.stringArray(forKey: Keys.taskbarGroupOrder) ?? [])
         drawerCapsuleAlwaysOpensDrawer = defaults.bool(forKey: Keys.drawerCapsuleAlwaysOpensDrawer)
         // 有意**不**进上面的 register：缺键即 false = 老用户维持关。
@@ -595,6 +605,14 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
+    func setDrawerOnLeadingSide(_ value: Bool) {
+        guard drawerOnLeadingSide != value else { return }
+        changeLayout(.labelWidth) {
+            drawerOnLeadingSide = value
+            defaults.set(value, forKey: Keys.drawerOnLeadingSide)
+        }
+    }
+
     func setDrawerCapsuleAlwaysOpensDrawer(_ value: Bool) {
         guard drawerCapsuleAlwaysOpensDrawer != value else { return }
         drawerCapsuleAlwaysOpensDrawer = value
@@ -790,6 +808,7 @@ private enum Keys {
     static let alwaysShowWindowTitles = "com.tungsten.edge.alwaysShowWindowTitles"
     static let groupWindows = "com.tungsten.edge.groupWindows"
     static let taskbarGroupOrder = "com.tungsten.edge.taskbarGroupOrder"
+    static let drawerOnLeadingSide = "com.tungsten.edge.drawerOnLeadingSide"
     /// Legacy four-tier raw string. **Read once for migration, never written or removed.**
     static let dockSize = "com.tungsten.edge.dockSize"
     static let hoverStyle = "com.tungsten.edge.hoverStyle"

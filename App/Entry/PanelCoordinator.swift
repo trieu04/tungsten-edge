@@ -59,7 +59,7 @@ final class PanelCoordinator: NSObject {
     /// Panel geometry follows the user's bar height, so these are **instance** properties that
     /// read the store; only `shadowPadding` stays static (fixed 20, referenced by the drawer
     /// and both popups).
-    var layoutMetrics: PanelLayoutMetrics { settingsStore.dockPanelHeight.metrics }
+    var layoutMetrics: PanelLayoutMetrics { settingsStore.panelLayoutMetrics }
     var panelHeight: CGFloat { layoutMetrics.panelHeight }
     var windowHeight: CGFloat { layoutMetrics.windowHeight }
     var capsuleWidth: CGFloat { layoutMetrics.capsuleWidth }

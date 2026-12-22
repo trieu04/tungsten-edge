@@ -199,6 +199,11 @@ struct SettingsWindowContent: View {
                                 .labelsHidden()
                         }
                         taskbarGroupOrderList
+                        HStack {
+                            Text("Drawer position")
+                            Spacer(minLength: 12)
+                            drawerSidePicker
+                        }
                     } header: {
                         Text("Taskbar")
                     }
@@ -305,6 +310,12 @@ struct SettingsWindowContent: View {
                         Divider().opacity(0.5)
                         taskbarGroupOrderList
                             .padding(.vertical, 11)
+                        Divider().opacity(0.5)
+                        groupRow {
+                            Text("Drawer position")
+                        } control: {
+                            drawerSidePicker
+                        }
                     }
                 }
                 settingsSection("Keyboard Shortcuts") {
@@ -614,6 +625,19 @@ struct SettingsWindowContent: View {
         case .windows: return Text("Open windows")
         case .folders: return Text("Folders and Trash")
         }
+    }
+
+    private var drawerSidePicker: some View {
+        Picker("Drawer position", selection: binding(
+            get: { store.drawerOnLeadingSide },
+            set: store.setDrawerOnLeadingSide
+        )) {
+            Text("Left").tag(true)
+            Text("Right").tag(false)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     private var drawerCapsuleAlwaysOpensDrawerToggle: some View {

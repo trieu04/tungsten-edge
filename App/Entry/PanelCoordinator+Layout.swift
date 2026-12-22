@@ -170,10 +170,11 @@ extension PanelCoordinator {
                     settingsStore.$windowLabelWidth.removeDuplicates().dropFirst().map { _ in () },
                     settingsStore.$windowLabelMode.removeDuplicates().dropFirst().map { _ in () }
                 ),
-                Publishers.Merge3(
+                Publishers.Merge4(
                     settingsStore.$alwaysShowWindowTitles.removeDuplicates().dropFirst().map { _ in () },
                     settingsStore.$groupWindows.removeDuplicates().dropFirst().map { _ in () },
-                    settingsStore.$taskbarGroupOrder.removeDuplicates().dropFirst().map { _ in () }
+                    settingsStore.$taskbarGroupOrder.removeDuplicates().dropFirst().map { _ in () },
+                    settingsStore.$drawerOnLeadingSide.removeDuplicates().dropFirst().map { _ in () }
                 )
             ))
             .sink { [weak self] in

@@ -244,6 +244,25 @@ final class AppSettingsStoreTests: XCTestCase {
         XCTAssertTrue(AppSettingsStore(defaults: defaults).alwaysShowWindowTitles)
     }
 
+    @MainActor
+    func testGroupingOrderAndDrawerSideAreIndependentAndPersist() {
+        let defaults = makeDefaults()
+        let store = AppSettingsStore(defaults: defaults)
+        XCTAssertFalse(store.groupWindows)
+        XCTAssertFalse(store.panelLayoutMetrics.capsuleOnLeading)
+        XCTAssertEqual(store.taskbarGroupOrder, TaskbarGroup.defaultOrder)
+
+        store.setGroupWindows(true)
+        XCTAssertEqual(store.taskbarGroupOrder, TaskbarGroup.defaultOrder, "grouping leaves the order alone")
+        store.moveTaskbarGroup(.windows, earlier: true)
+        store.setDrawerOnLeadingSide(true)
+
+        let reloaded = AppSettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.groupWindows)
+        XCTAssertEqual(reloaded.taskbarGroupOrder, [.pinned, .shelf, .windows, .apps, .folders])
+        XCTAssertTrue(reloaded.panelLayoutMetrics.capsuleOnLeading)
+    }
+
     func testDrawerCapsuleAlwaysOpensDrawerDefaultsToOffAndPersists() {
         let key = "com.tungsten.edge.drawerCapsule.alwaysOpensDrawer"
         let defaults = makeDefaults()

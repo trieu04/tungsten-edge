@@ -10,6 +10,16 @@ final class StripPointerBoxTests: XCTestCase {
         StripPointerBox.classify(pointer: CGPoint(x: x, y: y), stripRect: strip, rightReach: reach, profile: profile)
     }
 
+    /// Capsule on the left (grouped layout): the reach moves to the left edge.
+    func testLeftReachExtendsTheBoxPastTheLeftEdge() {
+        let left = StripPointerBox.classify(pointer: CGPoint(x: 100 - 50, y: 20), stripRect: strip,
+                                            rightReach: 0, leftReach: reach, profile: .stripPresence)
+        XCTAssertEqual(left, StripPointerBox(enter: true, clearlyOut: false))
+        let right = StripPointerBox.classify(pointer: CGPoint(x: 700 + 50, y: 20), stripRect: strip,
+                                             rightReach: 0, leftReach: reach, profile: .stripPresence)
+        XCTAssertTrue(right.clearlyOut)
+    }
+
     func testInsideIsEnterAndNotOutInBothProfiles() {
         XCTAssertEqual(box(300, 20, .drawerConversion), StripPointerBox(enter: true, clearlyOut: false))
         XCTAssertEqual(box(300, 20, .stripPresence), StripPointerBox(enter: true, clearlyOut: false))
