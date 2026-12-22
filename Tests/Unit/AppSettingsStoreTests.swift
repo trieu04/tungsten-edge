@@ -245,15 +245,35 @@ final class AppSettingsStoreTests: XCTestCase {
     }
 
     @MainActor
-    func testGroupedTaskbarLayoutDefaultsToOffPersistsAndMovesTheCapsule() {
+    func testGroupingOrderAndDrawerSideAreIndependentAndPersist() {
         let defaults = makeDefaults()
         let store = AppSettingsStore(defaults: defaults)
-        XCTAssertFalse(store.groupedTaskbarLayout)
+        XCTAssertFalse(store.groupWindows)
         XCTAssertFalse(store.panelLayoutMetrics.capsuleOnLeading)
-        store.setGroupedTaskbarLayout(true)
+        XCTAssertEqual(store.taskbarGroupOrder, TaskbarGroup.defaultOrder)
+
+        store.setGroupWindows(true)
+        XCTAssertEqual(store.taskbarGroupOrder, TaskbarGroup.defaultOrder, "grouping leaves the order alone")
+        store.moveTaskbarGroup(.windows, earlier: true)
+        store.setDrawerOnLeadingSide(true)
+
         let reloaded = AppSettingsStore(defaults: defaults)
-        XCTAssertTrue(reloaded.groupedTaskbarLayout)
+        XCTAssertTrue(reloaded.groupWindows)
+        XCTAssertEqual(reloaded.taskbarGroupOrder, [.pinned, .shelf, .windows, .apps, .folders])
         XCTAssertTrue(reloaded.panelLayoutMetrics.capsuleOnLeading)
+    }
+
+    /// The single switch of the first build of this feature keeps its layout after the split.
+    @MainActor
+    func testLegacyGroupedLayoutMigrates() {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: "com.tungsten.edge.groupedTaskbarLayout")
+        let store = AppSettingsStore(defaults: defaults)
+        XCTAssertTrue(store.groupWindows)
+        XCTAssertTrue(store.drawerOnLeadingSide)
+        XCTAssertEqual(store.taskbarGroupOrder, [.shelf, .pinned, .apps, .windows, .folders])
+        store.setGroupWindows(false)
+        XCTAssertFalse(AppSettingsStore(defaults: defaults).groupWindows, "a saved choice wins over the legacy key")
     }
 
     func testDrawerCapsuleAlwaysOpensDrawerDefaultsToOffAndPersists() {

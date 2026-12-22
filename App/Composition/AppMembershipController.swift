@@ -3,9 +3,7 @@ import Foundation
 /// Single mutation boundary for app membership conversions.
 ///
 /// Drawer membership is placement; kept membership means an entry survives app
-/// exit. Kept, drawer, and messaging identity may all coexist. Finder joins kept
-/// and drawer like any other app (owner 2026-08-20) but is still barred from the
-/// messaging zone — see `FinderTaskbarPolicy`.
+/// exit. Kept, drawer, and messaging identity may all coexist, Finder's included.
 @MainActor
 final class AppMembershipController: ObservableObject {
     private let keptAppStore: KeptAppStore
@@ -64,10 +62,16 @@ final class AppMembershipController: ObservableObject {
 
     /// 「固定在 Dock 栏左侧」：mark + 首次加入补 kept（默认保留）。不改 drawer——位置只能拖动改。
     func markMessaging(_ bundleID: String) {
-        guard FinderTaskbarPolicy.canMarkMessaging(bundleID) else { return }
         if messagingStore.mark(bundleID) {
             keptAppStore.add(bundleID)
         }
+    }
+
+    /// A bar card released in the pinned zone. Kept is turned on by every such drop, not only the first:
+    /// like a drop into the drawer, it says "I want this app to stay here".
+    func commitPinPreview(_ bundleID: String) {
+        guard messagingStore.commitPreview(bundleID) else { return }
+        keptAppStore.add(bundleID)
     }
 
     /// Auto-tier registration: seed kept for each newly auto-detected messaging app
@@ -87,18 +91,6 @@ final class AppMembershipController: ObservableObject {
     /// 取消「固定在 Dock 栏左侧」勾选：只清消息身份 + 记 opt-out；kept 与 drawer 保持不变。
     func unmarkMessaging(_ bundleID: String) {
         messagingStore.unmark(bundleID)
-    }
-
-    /// Startup repair. The only illegal membership left is Finder in the messaging
-    /// zone — since 2026-08-20 Finder may be kept and may sit in the drawer, and this
-    /// runs on every launch, so clearing drawer placement here would wipe the user's
-    /// own stash. Kept and messaging deliberately coexist, so there is no
-    /// kept/messaging reconciliation.
-    func reconcileInvalidMemberships() {
-        let finder = FinderTaskbarPolicy.bundleID
-        if messagingStore.contains(finder) {
-            messagingStore.unmark(finder)
-        }
     }
 }
 

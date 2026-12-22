@@ -335,6 +335,7 @@ struct DockStripView: View {
             trashFrame: { [frames, showTrash = settingsStore.showTrash] in showTrash ? frames.trashFrame : nil },
             folderFrames: { [frames] in frames.folderChipFrames },
             orderedPaths: pinnedFolderStore.folderPaths,
+            folderZoneIsLast: projection.folderZoneIsLast,
             // chip 间距随档位缩放，「插到最前面」那段 slack 也得跟着缩，否则小档时它相对更宽、
             // 会吃掉首个文件夹左半边的移入区。
             headSlack: StripDropRouting.defaultHeadSlack * dockScale,
@@ -412,6 +413,7 @@ struct DockStripView: View {
             updateStripPresence()                 // 进出条：让位复原 / 合拢，认领换手——要在门控之前判
             guard ownsActiveDrag else { return }   // 别的屏上那条正拖着：本条不写回任何东西
             updateDrawerToMessagingRelease(projection: projection)
+            updateStripToPinned(projection: projection)
             updateDrawerToStripConvert(projection: projection)
             updateStripBlockReorder(projection: projection)
             updateLiveReorder(projection: projection)
@@ -419,7 +421,7 @@ struct DockStripView: View {
             updateFolderReorder()
             syncConvertedCarrier(projection: projection)
             syncReleasedMessagingCarrier(projection: projection)
-            updateFolderDragZone()
+            updateFolderDragZone(projection: projection)
             updateLandingAnchor()
         }
         // 归位飞行途中点了一下图标 = 点了这张卡（owner 2026-08-19：「落地前点它没反应」）。
@@ -567,9 +569,16 @@ struct DockStripView: View {
             stripWidth: stripRootScreenRect.width)
     }
 
+    /// The folder zone's right end when another group follows it. `.infinity` with no card measured:
+    /// `folderZoneMinX` is then the bar's right edge and the zone is empty anyway.
+    private var folderZoneMaxX: CGFloat {
+        let trash: [CGRect] = settingsStore.showTrash && trashFrame != .zero ? [trashFrame] : []
+        return (Array(folderChipFrames.values) + trash).map(\.maxX).max() ?? .infinity
+    }
+
     /// 文件夹 chip 拖动中的实时落点分类,写进 DragController 供载体视图（跨 SwiftUI 树）读取做淡出。
     /// 最终落定也复用同一份屏幕坐标几何,由 DragController.endDrag 的 mouseUp/轮询兜底路径提交。
-    private func updateFolderDragZone() {
+    private func updateFolderDragZone(projection: StripProjection) {
         guard let p = dragController.draggingPayload, p.source == .folder,
               stripRootScreenRect != .zero,
               // 边界没量到就别装 geometry：DragController 对 nil geometry 回退 .folderZone（原位无动作），
@@ -580,7 +589,8 @@ struct DockStripView: View {
             return
         }
         let geometry = FolderChipDropGeometry(stripScreenRect: stripRootScreenRect,
-                                              folderZoneMinX: folderZoneMinX)
+                                              folderZoneMinX: folderZoneMinX,
+                                              folderZoneMaxX: projection.folderZoneIsLast ? .infinity : folderZoneMaxX)
         dragController.setFolderDropGeometry(geometry)
         dragController.setFolderDragZone(geometry.classify(screenPoint: dragController.globalLocation))
     }
@@ -936,15 +946,38 @@ struct DockStripView: View {
     }
 
     /// 当前消息区可见 chip 的 bundleID（区内显示序）。喂重排遍历 + 拖动中消失清理。
-    /// 消息区范围（"strip" 空间）：现有消息 chip 帧的并集；区空时退化为条头一小段
-    /// （释放后消息区在条头物化）。抽屉消息应用的释放判定用它,不认"离开抽屉体"（Codex 评审 P1-3）。
-    private func messagingReleaseZone(messagingIDs: [String]) -> CGRect? {
-        let frames = messagingIDs.compactMap { messagingChipFrames[$0] }
-        if let first = frames.first {
-            return frames.dropFirst().reduce(first) { $0.union($1) }
+    /// 消息区范围（"strip" 空间）：现有消息 chip 帧的并集；an empty zone is where it would open
+    /// (`StripDropRouting.pinnedZone`), the shelf beside it included — the two read as one zone.
+    /// 抽屉消息应用的释放判定用它,不认"离开抽屉体"（Codex 评审 P1-3）。
+    private func pinnedZone(projection: StripProjection, minimumWidth: CGFloat) -> CGRect? {
+        let (preceding, following) = projection.pinnedZoneNeighbors
+        return StripDropRouting.pinnedZone(
+            memberFrames: projection.messagingIDs.compactMap { messagingChipFrames[$0] },
+            precedingMaxX: preceding.flatMap { id in stripHoverFrames[id].map { id == StripEntry.shelf.id ? $0.minX : $0.maxX } },
+            followingMinX: following.flatMap { id in stripHoverFrames[id].map { id == StripEntry.shelf.id ? $0.maxX : $0.minX } },
+            stripSize: stripRootScreenRect.size,
+            minimumWidth: minimumWidth)
+    }
+
+    /// A card of the live zone (Finder and app placeholders included) held over the pinned zone is
+    /// pinned as a preview, and unpinned when it leaves; releasing it there makes it stay. An app
+    /// already pinned is left alone: its extra windows are cards of their own.
+    ///
+    /// The way in is tight (4pt past the icons, inside the 13pt divider gap) so that reordering the
+    /// first live card does not pin it; the way out has the 24pt slack every zone here has.
+    private func updateStripToPinned(projection: StripProjection) {
+        let dc = dragController
+        guard let point = stripPoint(from: dc.globalLocation),
+              let zone = pinnedZone(projection: projection, minimumWidth: 0) else { return }
+        if let entryZone = dc.pinPreviewEntryZone {
+            let isInside = zone.insetBy(dx: -24, dy: -24).contains(point)
+                || entryZone.insetBy(dx: -24, dy: -24).contains(dc.globalLocation)
+            if !isInside || dc.isOverDropZone { dc.revertStripToMessaging() }
+            return
         }
-        guard stripRootScreenRect != .zero else { return nil }
-        return CGRect(x: 0, y: 0, width: 56, height: stripRootScreenRect.height)
+        guard let p = dc.draggingPayload, p.source == .strip, !dc.isOverDropZone,
+              zone.insetBy(dx: -4, dy: -8).contains(point) else { return }
+        dc.convertStripToMessaging(entryZone: stripFrameToScreen(zone))
     }
 
     /// 消息区内重排：命中其他消息 chip 帧（外扩 6pt 盖住格间空隙）,按左/右半落位。
@@ -968,7 +1001,7 @@ struct DockStripView: View {
         let dc = dragController
         if dc.isReleasedToMessaging {
             guard let pt = stripPoint(from: dc.globalLocation),
-                  let zone = messagingReleaseZone(messagingIDs: projection.messagingIDs),
+                  let zone = pinnedZone(projection: projection, minimumWidth: 56),
                   zone.insetBy(dx: -24, dy: -24).contains(pt),
                   !dc.isOverDropZone else {
                 dc.revertDrawerToMessaging()
@@ -1001,7 +1034,7 @@ struct DockStripView: View {
         }
         guard let pt = stripPoint(from: dc.globalLocation) else { return trace("noStripRect", mode: "\(mode)") }
         let fallback = projection.messagingIDs.compactMap { messagingChipFrames[$0] }.isEmpty
-        guard let zone = messagingReleaseZone(messagingIDs: projection.messagingIDs) else {
+        guard let zone = pinnedZone(projection: projection, minimumWidth: 56) else {
             return trace("noZone", pt: pt, mode: "\(mode)")
         }
         let inZone = zone.insetBy(dx: -8, dy: -8).contains(pt)
@@ -1030,7 +1063,7 @@ struct DockStripView: View {
     private func syncReleasedMessagingCarrier(projection: StripProjection) {
         let dc = dragController
         let entry: StripEntry? = {
-            guard dc.isReleasedToMessaging, let p = dc.draggingPayload, p.source == .messaging else { return nil }
+            guard dc.isReleasedToMessaging || dc.pinPreviewEntryZone != nil, let p = dc.draggingPayload, p.source == .messaging else { return nil }
             return projection.messaging.first { $0.id == "msg-app-\(p.bundleID)" }
         }()
         guard entry?.id != carriedMessagingChipID else { return }
@@ -1440,8 +1473,7 @@ struct DockStripView: View {
                     LauncherChip(bundleID: bid,
                                  isRunning: running,
                                  isHidden: running && projection.hiddenBundleIDs.contains(bid),
-                                 finderHasRealWindow: false,   // 访达进不了消息区
-
+                                 finderHasRealWindow: projection.hasRealWindow(bundleID: bid),
                                  isLaunching: runtime.launchingBundleIDs.contains(bid),
                                  scale: dockScale,
                                  layout: .bar,

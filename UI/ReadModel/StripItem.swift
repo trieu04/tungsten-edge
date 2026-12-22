@@ -332,34 +332,68 @@ enum StripOrdering {
     }
 }
 
-/// Settings → Taskbar → "Group icons and windows" (`AppSettingsStore.groupedTaskbarLayout`).
+/// The groups of the bar the user can put in any order (Settings → Taskbar → "Group order").
+/// The drawer capsule is not one of them: it is a panel of its own beside the bar, so it only has a
+/// side (`AppSettingsStore.drawerOnLeadingSide`).
+enum TaskbarGroup: String, CaseIterable {
+    case shelf
+    /// Apps pinned to the bar (`MessagingAppStore`).
+    case pinned
+    /// The live zone. Holds the window bars too while "Group windows together" is off.
+    case apps
+    /// The window bars, a group of their own only while "Group windows together" is on.
+    case windows
+    /// Pinned folders and the Trash.
+    case folders
+
+    static let defaultOrder: [TaskbarGroup] = [.pinned, .shelf, .apps, .windows, .folders]
+
+    /// A saved order made whole: unknown and repeated names dropped, missing groups appended.
+    static func order(fromSaved names: [String]) -> [TaskbarGroup] {
+        var order: [TaskbarGroup] = []
+        for group in names.compactMap(TaskbarGroup.init(rawValue:)) + defaultOrder where !order.contains(group) {
+            order.append(group)
+        }
+        return order
+    }
+
+    /// The groups that exist under the current settings, in order. A hidden one keeps its place in
+    /// the saved order for when it comes back.
+    static func visible(in order: [TaskbarGroup], groupsWindows: Bool, showsShelf: Bool) -> [TaskbarGroup] {
+        order.filter { ($0 != .windows || groupsWindows) && ($0 != .shelf || showsShelf) }
+    }
+
+    /// `order` with `group` moved one step past its **visible** neighbour (a hidden group in between
+    /// is stepped over, or the button would seem to do nothing). Unchanged at either end.
+    static func moving(_ group: TaskbarGroup, earlier: Bool, in order: [TaskbarGroup],
+                       visible: [TaskbarGroup]) -> [TaskbarGroup] {
+        guard let index = visible.firstIndex(of: group) else { return order }
+        let neighbourIndex = earlier ? index - 1 : index + 1
+        guard visible.indices.contains(neighbourIndex) else { return order }
+        var next = order.filter { $0 != group }
+        guard let target = next.firstIndex(of: visible[neighbourIndex]) else { return order }
+        next.insert(group, at: earlier ? target : target + 1)
+        return next
+    }
+
+    /// The shelf next to the pinned apps reads as one zone, as it always has: no divider between them.
+    static func needsDivider(between a: TaskbarGroup, and b: TaskbarGroup) -> Bool {
+        Set([a, b]) != Set([.shelf, .pinned])
+    }
+}
+
+/// Settings → Taskbar → "Group windows together" (`AppSettingsStore.groupWindows`).
 ///
 /// A render-only split of the live zone, applied after the order layer (`StripOrderStore`) and the
 /// per-display filter, the same rule as the drop ghost: the order layer still sees the natural
 /// live order, so turning the setting off brings back the exact order the user had.
-/// Within each group the remembered order is kept (stable partition).
+/// Within each part the remembered order is kept (stable partition).
 enum StripGroupedLayout {
-    enum Kind: Equatable {
-        /// Finder's app-level / icon card: first of all icons.
-        case finderIcon
-        /// Any other card drawn as a plain icon: kept-app placeholders, running apps with no
-        /// window, and window cards that carry no title.
-        case icon
-        /// A window card drawn as a titled bar.
-        case bar
-    }
-
-    static func kind(isFinder: Bool, rendersAsBar: Bool) -> Kind {
-        if rendersAsBar { return .bar }
-        return isFinder ? .finderIcon : .icon
-    }
-
-    /// Finder's icons, then every other icon, then the window bars; relative order kept in each.
-    static func split<T>(_ entries: [T], kind: (T) -> Kind) -> (icons: [T], bars: [T]) {
-        let kinds = entries.map(kind)
-        let finder = zip(entries, kinds).filter { $0.1 == .finderIcon }.map(\.0)
-        let icons = zip(entries, kinds).filter { $0.1 == .icon }.map(\.0)
-        let bars = zip(entries, kinds).filter { $0.1 == .bar }.map(\.0)
-        return (finder + icons, bars)
+    static func split<T>(_ entries: [T], rendersAsBar: (T) -> Bool) -> (icons: [T], bars: [T]) {
+        var icons: [T] = [], bars: [T] = []
+        for entry in entries {
+            if rendersAsBar(entry) { bars.append(entry) } else { icons.append(entry) }
+        }
+        return (icons, bars)
     }
 }

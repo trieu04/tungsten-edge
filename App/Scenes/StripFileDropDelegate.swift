@@ -19,6 +19,7 @@ struct StripFileDropDelegate: DropDelegate {
     let trashFrame: () -> CGRect?
     let folderFrames: () -> [String: CGRect]
     let orderedPaths: [String]
+    let folderZoneIsLast: Bool
     var headSlack: CGFloat = StripDropRouting.defaultHeadSlack
     /// The make-way gap open among the pinned folders right now (nil = none). No default: an
     /// omission compiles into a gap that closes under a pointer resting in it at the zone's ends.
@@ -67,9 +68,11 @@ struct StripFileDropDelegate: DropDelegate {
                                folderFrames: folderFrames(),
                                orderedPaths: orderedPaths,
                                headSlack: headSlack,
+                               tailSlack: folderZoneIsLast ? 24 : headSlack,
                                pinEdgeFraction: DragPasteboardInspector.pinsFolders()
                                    ? StripDropRouting.folderPinEdgeFraction : 0,
-                               openGap: openFolderGap)
+                               openGap: openFolderGap,
+                               folderZoneIsLast: folderZoneIsLast)
     }
 
     private func reportGhost(_ target: StripDropRouting.Target, _ info: DropInfo) {

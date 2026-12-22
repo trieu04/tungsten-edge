@@ -116,7 +116,7 @@ struct PanelLayoutMetrics: Equatable {
     var capsuleGap: CGFloat
     var minimumDockWidth: CGFloat
     var minimumDrawerExtent: CGFloat
-    /// The drawer capsule sits left of the bar instead of right (`AppSettingsStore.groupedTaskbarLayout`).
+    /// The drawer capsule sits left of the bar instead of right (`AppSettingsStore.drawerOnLeadingSide`).
     var capsuleOnLeading: Bool = false
 
     /// Fixed; never scales with the bar height (see `DockPanelHeight.metrics`).

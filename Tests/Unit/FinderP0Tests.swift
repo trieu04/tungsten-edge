@@ -1691,26 +1691,37 @@ final class FinderP0Tests: XCTestCase {
         XCTAssertFalse(items[0].showsTitle)
     }
 
-    // MARK: - Grouped layout (setting)
+    // MARK: - Taskbar groups (settings)
 
-    func testGroupedLayoutPutsFinderIconsFirstThenIconsThenBars() {
-        let entries: [(String, StripGroupedLayout.Kind)] = [
-            ("bar-1", .bar), ("icon-1", .icon), ("finder", .finderIcon),
-            ("bar-2", .bar), ("icon-2", .icon),
-        ]
-        let kinds = Dictionary(uniqueKeysWithValues: entries)
-
-        let split = StripGroupedLayout.split(entries.map(\.0)) { kinds[$0]! }
-
-        XCTAssertEqual(split.icons, ["finder", "icon-1", "icon-2"])
+    func testGroupedLayoutSplitKeepsOrderWithinEachPart() {
+        let split = StripGroupedLayout.split(["bar-1", "icon-1", "finder", "bar-2"]) { $0.hasPrefix("bar") }
+        XCTAssertEqual(split.icons, ["icon-1", "finder"])
         XCTAssertEqual(split.bars, ["bar-1", "bar-2"])
     }
 
-    func testGroupedLayoutKind() {
-        XCTAssertEqual(StripGroupedLayout.kind(isFinder: true, rendersAsBar: false), .finderIcon)
-        XCTAssertEqual(StripGroupedLayout.kind(isFinder: true, rendersAsBar: true), .bar)
-        XCTAssertEqual(StripGroupedLayout.kind(isFinder: false, rendersAsBar: false), .icon)
-        XCTAssertEqual(StripGroupedLayout.kind(isFinder: false, rendersAsBar: true), .bar)
+    func testSavedGroupOrderIsMadeWhole() {
+        XCTAssertEqual(TaskbarGroup.order(fromSaved: []), TaskbarGroup.defaultOrder)
+        XCTAssertEqual(TaskbarGroup.order(fromSaved: ["folders", "bogus", "folders", "apps"]),
+                       [.folders, .apps, .pinned, .shelf, .windows])
+    }
+
+    func testMovingAGroupStepsOverHiddenOnes() {
+        let order: [TaskbarGroup] = [.pinned, .shelf, .apps, .windows, .folders]
+        let visible = TaskbarGroup.visible(in: order, groupsWindows: false, showsShelf: false)
+        XCTAssertEqual(visible, [.pinned, .apps, .folders])
+        XCTAssertEqual(TaskbarGroup.moving(.folders, earlier: true, in: order, visible: visible),
+                       [.pinned, .shelf, .folders, .apps, .windows])
+        XCTAssertEqual(TaskbarGroup.moving(.pinned, earlier: false, in: order, visible: visible),
+                       [.shelf, .apps, .pinned, .windows, .folders])
+        XCTAssertEqual(TaskbarGroup.moving(.pinned, earlier: true, in: order, visible: visible), order)
+        XCTAssertEqual(TaskbarGroup.moving(.folders, earlier: false, in: order, visible: visible), order)
+    }
+
+    func testOnlyShelfAndPinnedShareAZone() {
+        XCTAssertFalse(TaskbarGroup.needsDivider(between: .shelf, and: .pinned))
+        XCTAssertFalse(TaskbarGroup.needsDivider(between: .pinned, and: .shelf))
+        XCTAssertTrue(TaskbarGroup.needsDivider(between: .shelf, and: .apps))
+        XCTAssertTrue(TaskbarGroup.needsDivider(between: .apps, and: .windows))
     }
 
     // MARK: - 原生标签组合并（2026-06-14）

@@ -191,15 +191,18 @@ struct SettingsWindowContent: View {
                                 .toggleStyle(.switch)
                                 .labelsHidden()
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Group icons on the left, windows in the middle")
-                                Spacer(minLength: 12)
-                                groupedTaskbarLayoutToggle
-                                    .toggleStyle(.switch)
-                                    .labelsHidden()
-                            }
-                            groupedTaskbarLayoutNote
+                        HStack {
+                            groupWindowsLabel
+                            Spacer(minLength: 12)
+                            groupWindowsToggle
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        }
+                        taskbarGroupOrderList
+                        HStack {
+                            Text("Drawer position")
+                            Spacer(minLength: 12)
+                            drawerSidePicker
                         }
                     } header: {
                         Text("Taskbar")
@@ -296,17 +299,22 @@ struct SettingsWindowContent: View {
                                 .labelsHidden()
                         }
                         Divider().opacity(0.5)
-                        VStack(alignment: .leading, spacing: 0) {
-                            groupRow {
-                                Text("Group icons on the left, windows in the middle")
-                            } control: {
-                                groupedTaskbarLayoutToggle
-                                    .toggleStyle(.switch)
-                                    .controlSize(.small)
-                                    .labelsHidden()
-                            }
-                            groupedTaskbarLayoutNote
-                                .padding(.bottom, 11)
+                        groupRow {
+                            groupWindowsLabel
+                        } control: {
+                            groupWindowsToggle
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .labelsHidden()
+                        }
+                        Divider().opacity(0.5)
+                        taskbarGroupOrderList
+                            .padding(.vertical, 11)
+                        Divider().opacity(0.5)
+                        groupRow {
+                            Text("Drawer position")
+                        } control: {
+                            drawerSidePicker
                         }
                     }
                 }
@@ -553,21 +561,83 @@ struct SettingsWindowContent: View {
         .disabled(store.windowLabelMode == .iconOnly)
     }
 
-    private var groupedTaskbarLayoutToggle: some View {
+    private var groupWindowsLabel: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Group windows together")
+            Text("Titled windows get a group of their own, apart from app icons.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var groupWindowsToggle: some View {
         Toggle(
-            "Group icons on the left, windows in the middle",
+            "Group windows together",
             isOn: binding(
-                get: { store.groupedTaskbarLayout },
-                set: store.setGroupedTaskbarLayout
+                get: { store.groupWindows },
+                set: store.setGroupWindows
             )
         )
     }
 
-    private var groupedTaskbarLayoutNote: some View {
-        Text("Drawer and shelf on the far left, then Finder and app icons, then open windows as bars.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+    /// Buttons rather than drag rows: they work the same in the system form and the macOS 12 pane,
+    /// and with the keyboard and VoiceOver.
+    private var taskbarGroupOrderList: some View {
+        let groups = store.visibleTaskbarGroups
+        return VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Group order")
+                Text("The first group is at the left end of the taskbar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(groups.enumerated()), id: \.element) { index, group in
+                HStack(spacing: 8) {
+                    Text(verbatim: "\(index + 1)")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    taskbarGroupTitle(group)
+                    Spacer(minLength: 12)
+                    Button { store.moveTaskbarGroup(group, earlier: true) } label: {
+                        Image(systemName: "chevron.up")
+                    }
+                    .accessibilityLabel(Text("Move Up"))
+                    .disabled(index == 0)
+                    Button { store.moveTaskbarGroup(group, earlier: false) } label: {
+                        Image(systemName: "chevron.down")
+                    }
+                    .accessibilityLabel(Text("Move Down"))
+                    .disabled(index == groups.count - 1)
+                }
+                .controlSize(.small)
+                .padding(.leading, 8)
+            }
+        }
+    }
+
+    private func taskbarGroupTitle(_ group: TaskbarGroup) -> Text {
+        switch group {
+        case .shelf: return Text("Shelf")
+        case .pinned: return Text("Pinned apps")
+        case .apps: return store.groupWindows ? Text("App icons") : Text("Apps and windows")
+        case .windows: return Text("Open windows")
+        case .folders: return Text("Folders and Trash")
+        }
+    }
+
+    private var drawerSidePicker: some View {
+        Picker("Drawer position", selection: binding(
+            get: { store.drawerOnLeadingSide },
+            set: store.setDrawerOnLeadingSide
+        )) {
+            Text("Left").tag(true)
+            Text("Right").tag(false)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     private var drawerCapsuleAlwaysOpensDrawerToggle: some View {

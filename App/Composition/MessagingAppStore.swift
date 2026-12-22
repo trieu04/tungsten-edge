@@ -117,6 +117,32 @@ final class MessagingAppStore: ObservableObject {
         persistOptOut()
     }
 
+    /// The app shown in the zone only while its card is being dragged over it. Never saved, so a quit
+    /// mid-drag leaves no trace, and an opt-out is cleared only by `commitPreview`.
+    private var previewID: String?
+
+    func beginPreview(_ id: String) {
+        guard !id.isEmpty, previewID == nil, !bundleIDs.contains(id) else { return }
+        previewID = id
+        bundleIDs.append(id)
+    }
+
+    func cancelPreview() {
+        guard let id = previewID else { return }
+        previewID = nil
+        bundleIDs.removeAll { $0 == id }
+    }
+
+    /// Makes the preview a real member where the drag left it. `false` if `id` was not the preview.
+    @discardableResult
+    func commitPreview(_ id: String) -> Bool {
+        guard previewID == id else { return false }
+        previewID = nil
+        if optOutIDs.remove(id) != nil { persistOptOut() }
+        persist()
+        return true
+    }
+
     /// Strip messaging-zone drag reorder: move `draggedID` to the left/right of `targetID`
     /// (same shape as `DrawerOrderStore.reorder`). Operates on the full persisted array —
     /// hidden members (stashed in drawer / not running) keep their relative positions.
@@ -166,7 +192,7 @@ final class MessagingAppStore: ObservableObject {
     }
 
     private func persist() {
-        defaults.set(bundleIDs, forKey: key)
+        defaults.set(bundleIDs.filter { $0 != previewID }, forKey: key)
     }
 
     private func persistOptOut() {

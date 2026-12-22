@@ -662,7 +662,11 @@ final class DragController: ObservableObject {
         case messagingToDrawer(original: DragPayload)
         /// 抽屉里运行中的消息应用已临时释放回消息区。回滚 = drawer.add + 还原 `.drawer` 载荷。
         case drawerToMessaging(original: DragPayload)
-
+        /// A bar card held over the pinned zone, shown there as if already pinned. Rollback = drop the
+        /// preview and restore the `.strip` payload. `entryZone`: the zone in screen coordinates when
+        /// the card came in; swapping a wide card for an icon narrows and re-centres the bar, and the
+        /// zone must not slide out from under a pointer that has not moved.
+        case stripToMessaging(original: DragPayload, entryZone: CGRect)
     }
     @Published private(set) var conversion: CrossPanelConversion?
 
@@ -685,6 +689,12 @@ final class DragController: ObservableObject {
         return false
     }
 
+    /// Screen rect of the pinned zone when the pin preview began; `nil` = no preview.
+    var pinPreviewEntryZone: CGRect? {
+        if case let .stripToMessaging(_, entryZone) = conversion { return entryZone }
+        return nil
+    }
+
     /// The drawer member the conversion in flight added (`convertedInID`) or removed
     /// (`convertedOutID`); the drawer shapes its grid with that undone (`DrawerGridShape`).
     var drawerConversionDelta: (convertedInID: String?, convertedOutID: String?) {
@@ -692,7 +702,7 @@ final class DragController: ObservableObject {
         case .stripToDrawer, .messagingToDrawer: return (draggingPayload?.bundleID, nil)
         case let .drawerToStrip(bundleID): return (nil, bundleID)
         case let .drawerToMessaging(original): return (nil, original.bundleID)
-        case nil: return (nil, nil)
+        case .stripToMessaging, nil: return (nil, nil)
         }
     }
 
@@ -847,7 +857,8 @@ final class DragController: ObservableObject {
         switch conversion {
         case let .stripToDrawer(original),
              let .messagingToDrawer(original),
-             let .drawerToMessaging(original):
+             let .drawerToMessaging(original),
+             let .stripToMessaging(original, _):
             return original.source
         case .drawerToStrip:
             return .drawer
@@ -1212,6 +1223,31 @@ final class DragController: ObservableObject {
         refreshDropZone()
     }
 
+    // MARK: - Bar card over the pinned zone: pin preview / undo
+
+    /// Turns the drag into a pinned-icon drag, so reordering inside the zone, the landing flight and
+    /// the empty slot are the ones pinned icons already have. The payload flips before the store
+    /// changes: the member listeners go by the payload's source.
+    func convertStripToMessaging(entryZone: CGRect) {
+        guard let p = draggingPayload, p.source == .strip, !p.bundleID.isEmpty, conversion == nil,
+              !messagingStore.contains(p.bundleID) else { return }
+        conversion = .stripToMessaging(original: p, entryZone: entryZone)
+        draggingPayload = DragPayload(source: .messaging, id: p.bundleID, bundleID: p.bundleID,
+                                      item: nil, visualKind: .messagingIcon, canExternalDrop: p.canExternalDrop)
+        messagingStore.beginPreview(p.bundleID)
+        refreshDropZone()
+    }
+
+    /// The card left the zone again: back to the bar card it was. The strip keeps its claim — the
+    /// drag began there.
+    func revertStripToMessaging() {
+        guard case let .stripToMessaging(original, _) = conversion else { return }
+        conversion = nil
+        draggingPayload = original
+        messagingStore.cancelPreview()
+        refreshDropZone()
+    }
+
     // MARK: - 跟手 / 落点
 
     private func update(_ loc: CGPoint) {
@@ -1285,6 +1321,7 @@ final class DragController: ObservableObject {
         let external = isOverDropZone
         let converted = isConvertedToStrip
         let convertedBid = convertedDrawerBundleID
+        let wasPinPreview = pinPreviewEntryZone != nil
         let origin = originSource ?? p.source   // 必须赶在 teardown() 清 conversion 之前取
         let finalLocation = globalLocation
         revokeTemporaryStripClaimIfNeeded(at: finalLocation)
@@ -1320,6 +1357,9 @@ final class DragController: ObservableObject {
         case .messaging:
             // 消息区起拖未转换（转换后来源已是 .drawer），或抽屉起拖已释放回消息区（drawer.remove
             // 已发生，松手即落定）。投放区（胶囊）→ 收纳；其余任意位置 → 原地不动（区内重排已实时提交）。
+            if wasPinPreview {
+                if external { messagingStore.cancelPreview() } else { membershipController.commitPinPreview(p.bundleID) }
+            }
             if action == .stashMessagingChip {
                 stashOntoCapsule(p.bundleID)
             }
@@ -1373,6 +1413,8 @@ final class DragController: ObservableObject {
             revertMessagingFromDrawer()
         case .drawerToMessaging:
             revertDrawerToMessaging()
+        case .stripToMessaging:
+            revertStripToMessaging()
         case nil:
             break
         }

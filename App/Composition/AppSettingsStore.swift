@@ -120,15 +120,21 @@ final class AppSettingsStore: ObservableObject {
     /// only once an app has two or more cards). App-level cards (no window) stay icons either way.
     /// Has no visible effect while `windowLabelMode` is `.iconOnly`.
     @Published private(set) var alwaysShowWindowTitles: Bool
-    /// Settings → Taskbar → "Group icons and windows": the shelf moves to the bar's head, the drawer
-    /// capsule moves to the left of the bar, and the live zone is split into icon cards (Finder first)
-    /// followed by titled window cards. Off by default, so the classic layout is unchanged.
-    @Published private(set) var groupedTaskbarLayout: Bool
+    /// Settings → Taskbar → "Group windows together": the live zone is split into icon cards and titled
+    /// window cards, each a group with its own place in `taskbarGroupOrder`. Off by default.
+    @Published private(set) var groupWindows: Bool
+    /// Settings → Taskbar → "Group order", left to right. Always holds every `TaskbarGroup` once.
+    @Published private(set) var taskbarGroupOrder: [TaskbarGroup]
+    /// Settings → Taskbar → "Drawer position": the capsule sits left of the bar instead of right.
+    @Published private(set) var drawerOnLeadingSide: Bool
+    var visibleTaskbarGroups: [TaskbarGroup] {
+        TaskbarGroup.visible(in: taskbarGroupOrder, groupsWindows: groupWindows, showsShelf: showShelf)
+    }
     /// Panel geometry for the current height and layout. Every reader of the capsule position goes
     /// through this, never `dockPanelHeight.metrics` alone.
     var panelLayoutMetrics: PanelLayoutMetrics {
         var metrics = dockPanelHeight.metrics
-        metrics.capsuleOnLeading = groupedTaskbarLayout
+        metrics.capsuleOnLeading = drawerOnLeadingSide
         return metrics
     }
     var fixedWindowLabelWidth: Bool { windowLabelMode == .fixedWidth }
@@ -213,7 +219,6 @@ final class AppSettingsStore: ObservableObject {
             Keys.showTrash: true,
             Keys.frontWindowBar: false,
             Keys.alwaysShowWindowTitles: false,
-            Keys.groupedTaskbarLayout: false,
             Keys.fullscreenIntentEnabled: true,
             Keys.nativeDockAutoHideDelay: Self.defaultNativeDockAutoHideDelay,
             // 首次安装 = 常驻；remembered 的种子仍是有限档，见常量注释。
@@ -225,7 +230,13 @@ final class AppSettingsStore: ObservableObject {
         showTrash = defaults.bool(forKey: Keys.showTrash)
         frontWindowBar = defaults.bool(forKey: Keys.frontWindowBar)
         alwaysShowWindowTitles = defaults.bool(forKey: Keys.alwaysShowWindowTitles)
-        groupedTaskbarLayout = defaults.bool(forKey: Keys.groupedTaskbarLayout)
+        // One earlier build had a single switch for all three; whoever turned it on keeps that layout.
+        let legacyGrouped = defaults.bool(forKey: Keys.legacyGroupedTaskbarLayout)
+        groupWindows = defaults.object(forKey: Keys.groupWindows) as? Bool ?? legacyGrouped
+        drawerOnLeadingSide = defaults.object(forKey: Keys.drawerOnLeadingSide) as? Bool ?? legacyGrouped
+        taskbarGroupOrder = TaskbarGroup.order(
+            fromSaved: defaults.stringArray(forKey: Keys.taskbarGroupOrder)
+                ?? (legacyGrouped ? [TaskbarGroup.shelf.rawValue] : []))
         drawerCapsuleAlwaysOpensDrawer = defaults.bool(forKey: Keys.drawerCapsuleAlwaysOpensDrawer)
         // 有意**不**进上面的 register：缺键即 false = 老用户维持关。
         // 全新安装那一次由 `seedWindowLiftEnabledForFreshInstall()` 显式写成 true——
@@ -581,11 +592,28 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
-    func setGroupedTaskbarLayout(_ value: Bool) {
-        guard groupedTaskbarLayout != value else { return }
+    func setGroupWindows(_ value: Bool) {
+        guard groupWindows != value else { return }
         changeLayout(.labelWidth) {
-            groupedTaskbarLayout = value
-            defaults.set(value, forKey: Keys.groupedTaskbarLayout)
+            groupWindows = value
+            defaults.set(value, forKey: Keys.groupWindows)
+        }
+    }
+
+    func moveTaskbarGroup(_ group: TaskbarGroup, earlier: Bool) {
+        let next = TaskbarGroup.moving(group, earlier: earlier, in: taskbarGroupOrder, visible: visibleTaskbarGroups)
+        guard next != taskbarGroupOrder else { return }
+        changeLayout(.labelWidth) {
+            taskbarGroupOrder = next
+            defaults.set(next.map(\.rawValue), forKey: Keys.taskbarGroupOrder)
+        }
+    }
+
+    func setDrawerOnLeadingSide(_ value: Bool) {
+        guard drawerOnLeadingSide != value else { return }
+        changeLayout(.labelWidth) {
+            drawerOnLeadingSide = value
+            defaults.set(value, forKey: Keys.drawerOnLeadingSide)
         }
     }
 
@@ -782,7 +810,11 @@ private enum Keys {
     static let fixedWindowLabelWidth = "com.tungsten.edge.windowLabelWidth.fixed"
     static let windowLabelMode = "com.tungsten.edge.windowLabelMode"
     static let alwaysShowWindowTitles = "com.tungsten.edge.alwaysShowWindowTitles"
-    static let groupedTaskbarLayout = "com.tungsten.edge.groupedTaskbarLayout"
+    static let groupWindows = "com.tungsten.edge.groupWindows"
+    static let taskbarGroupOrder = "com.tungsten.edge.taskbarGroupOrder"
+    static let drawerOnLeadingSide = "com.tungsten.edge.drawerOnLeadingSide"
+    /// **Read for migration only, never written.**
+    static let legacyGroupedTaskbarLayout = "com.tungsten.edge.groupedTaskbarLayout"
     /// Legacy four-tier raw string. **Read once for migration, never written or removed.**
     static let dockSize = "com.tungsten.edge.dockSize"
     static let hoverStyle = "com.tungsten.edge.hoverStyle"

@@ -138,12 +138,13 @@ extension DockStripView {
     ///   有反应，代价是独立聊天窗一起收——比改前「只能叫不能收」强。逻辑复用抽屉图标那份
     ///   `LauncherChip.performDefaultTap`，不另抄一遍「前台就收起、否则唤出」。
     static func messagingFallbackTap(bundleID: String, hasRealWindow: Bool) {
-        guard hasRealWindow else {
+        // Finder with no window: activating it opens nothing, so it takes the path that opens one.
+        guard hasRealWindow || FinderTaskbarPolicy.isFinder(bundleID) else {
             reopenMainWindow(bundleID: bundleID)
             return
         }
         LauncherChip.performDefaultTap(bundleID: bundleID, isRunning: true,
-                                       finderHasRealWindow: false,   // 访达进不了消息区
+                                       finderHasRealWindow: hasRealWindow,
                                        launch: {}, onOpen: nil)
     }
 

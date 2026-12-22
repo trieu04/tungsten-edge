@@ -4,6 +4,18 @@ import XCTest
 /// 布局假定："strip" 局部坐标,可见区域 0..400 x 0..92；固定区（含废纸篓）占右端 200..400，
 /// 它左边是窗口区和消息区。
 final class FolderChipDropZoneTests: XCTestCase {
+
+    /// Another group after the folders: a chip released on it is out of the zone, as on the left.
+    func testZoneEndsWhereTheNextGroupStarts() {
+        let bar = CGRect(x: 0, y: 0, width: 600, height: 54)
+        func zone(_ x: CGFloat) -> FolderChipDropZone {
+            FolderChipDropZone.classify(point: CGPoint(x: x, y: 20), stripVisibleRect: bar,
+                                        folderZoneMinX: 100, folderZoneMaxX: 200)
+        }
+        XCTAssertEqual(zone(50), .liveZone)
+        XCTAssertEqual(zone(150), .folderZone)
+        XCTAssertEqual(zone(300), .liveZone)
+    }
     private let stripVisibleRect = CGRect(x: 0, y: 0, width: 400, height: 92)
     private let folderZoneMinX: CGFloat = 200
     private let screenRect = CGRect(x: 100, y: 500, width: 400, height: 92)

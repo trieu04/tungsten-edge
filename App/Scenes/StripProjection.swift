@@ -76,6 +76,10 @@ struct StripProjection {
     let badgeEntryIDByBundle: [String: String]
     /// Chips that draw the front-window bar this round (`FrontWindowIndicatorDecision`).
     let frontWindowChipIDs: Set<String>
+    /// Entries on either side of where the pinned zone is, or would open while it is empty (nil = bar edge).
+    let pinnedZoneNeighbors: (preceding: String?, following: String?)
+    /// No group sits right of the folders and the Trash.
+    let folderZoneIsLast: Bool
 
     func hasRealWindow(bundleID: String) -> Bool {
         snapshotItems.contains {

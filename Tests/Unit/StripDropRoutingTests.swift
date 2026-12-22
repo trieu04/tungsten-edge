@@ -3,6 +3,34 @@ import XCTest
 /// 外部文件拖入任务条的几何路由纯函数（StripDropRouting.route）。
 /// 布局假定："strip" 空间,中转格在 x=100..144,文件夹 chip 52pt 宽、8pt 间距从 x=152 起排。
 final class StripDropRoutingTests: XCTestCase {
+
+    /// With another group right of the Trash, a file released on that group must not be trashed.
+    func testTrashEndsAtItsChipWhenItsZoneIsNotLast() {
+        let chip = CGRect(x: 100, y: 0, width: 40, height: 40)
+        func target(_ x: CGFloat, last: Bool) -> StripDropRouting.Target {
+            StripDropRouting.route(location: CGPoint(x: x, y: 20), isApplicationDrag: false, isTrashItemDrag: false,
+                                   shelfFrame: nil, trashFrame: chip, folderFrames: [:], orderedPaths: [],
+                                   tailSlack: 8, folderZoneIsLast: last)
+        }
+        XCTAssertEqual(target(120, last: false), .trash)
+        XCTAssertEqual(target(300, last: false), .none)
+        XCTAssertEqual(target(300, last: true), .trash)
+    }
+
+    func testPinnedZone() {
+        let bar = CGSize(width: 600, height: 54)
+        func zone(_ members: [CGRect], _ before: CGFloat?, _ after: CGFloat?, _ width: CGFloat) -> CGRect? {
+            StripDropRouting.pinnedZone(memberFrames: members, precedingMaxX: before, followingMinX: after,
+                                        stripSize: bar, minimumWidth: width)
+        }
+        let icons = [CGRect(x: 60, y: 5, width: 40, height: 44), CGRect(x: 102, y: 5, width: 40, height: 44)]
+        XCTAssertEqual(zone(icons, nil, nil, 0), CGRect(x: 60, y: 5, width: 82, height: 44))
+        XCTAssertEqual(zone([], 200, 213, 0), CGRect(x: 200, y: 0, width: 13, height: 54))
+        XCTAssertEqual(zone([], nil, 8, 56), CGRect(x: 0, y: 0, width: 56, height: 54), "at the head")
+        XCTAssertEqual(zone([], 590, nil, 56), CGRect(x: 544, y: 0, width: 56, height: 54), "at the tail")
+        XCTAssertNil(StripDropRouting.pinnedZone(memberFrames: [], precedingMaxX: nil, followingMinX: nil,
+                                                 stripSize: .zero, minimumWidth: 56))
+    }
     func testTrashRoutingAndApplicationPriority() {
         let trash = CGRect(x: 320, y: 0, width: 40, height: 54)
         for shelf: CGRect? in [nil, .zero, CGRect(x: 0, y: 0, width: 40, height: 54)] {

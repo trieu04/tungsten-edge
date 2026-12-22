@@ -505,6 +505,71 @@ final class DragControllerConversionTests: XCTestCase {
 
     // MARK: - 消息区 chip → 抽屉（收纳预览）
 
+    // MARK: - Bar card into the pinned zone
+
+    private let pinZone = CGRect(x: 480, y: 480, width: 40, height: 40)
+
+    func testStripCardDroppedInPinnedZoneIsPinnedAndKept() {
+        for bid in [FinderTaskbarPolicy.bundleID, "com.apple.apps.launcher"] {
+            kept.remove(bid)
+            begin(.strip, bid, at: outsideZone, surface: "strip-A")
+            controller.convertStripToMessaging(entryZone: pinZone)
+            XCTAssertEqual(controller.draggingPayload?.source, .messaging)
+            XCTAssertTrue(messaging.contains(bid), "shown in the zone while held over it")
+            XCTAssertFalse(kept.contains(bid), "a preview does not touch kept")
+            controller.endDrag()
+            XCTAssertTrue(messaging.contains(bid))
+            XCTAssertTrue(kept.contains(bid))
+            controller.abortLanding()
+        }
+    }
+
+    func testPinPreviewRollsBackOnLeavingAndOnCancel() {
+        begin(.strip, "com.example.a", at: outsideZone, surface: "strip-A")
+        controller.convertStripToMessaging(entryZone: pinZone)
+        controller.revertStripToMessaging()
+        XCTAssertFalse(messaging.contains("com.example.a"))
+        XCTAssertEqual(controller.draggingPayload?.source, .strip)
+        XCTAssertEqual(controller.activeStripSurfaceID, "strip-A")
+        controller.convertStripToMessaging(entryZone: pinZone)
+        controller.cancelDrag()
+        XCTAssertFalse(messaging.contains("com.example.a"))
+        XCTAssertFalse(kept.contains("com.example.a"))
+    }
+
+    func testPinPreviewReleasedOnTheCapsuleStashesWithoutPinning() {
+        begin(.strip, "com.example.a", at: insideZone, surface: "strip-A")
+        controller.convertStripToMessaging(entryZone: pinZone)
+        controller.endDrag()
+        XCTAssertFalse(messaging.contains("com.example.a"))
+        XCTAssertTrue(drawer.contains("com.example.a"))
+    }
+
+    func testPinnedAppsOwnWindowIsNotConverted() {
+        messaging.mark("chat")
+        begin(.strip, "chat", at: outsideZone)
+        controller.convertStripToMessaging(entryZone: pinZone)
+        XCTAssertNil(controller.pinPreviewEntryZone)
+        controller.cancelDrag()
+        XCTAssertTrue(messaging.contains("chat"))
+    }
+
+    /// The preview is never written to disk, not even by a reorder inside the zone.
+    func testPinPreviewIsNotPersistedUntilCommitted() {
+        let suite = "test-pinpreview-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MessagingAppStore(defaults: defaults)
+        store.mark("a"); store.unmark("b")
+        store.beginPreview("b")
+        store.reorder(draggedID: "b", relativeTo: "a", after: false)
+        XCTAssertEqual(store.bundleIDs, ["b", "a"])
+        XCTAssertEqual(MessagingAppStore(defaults: defaults).bundleIDs, ["a"])
+        store.commitPreview("b")
+        XCTAssertEqual(MessagingAppStore(defaults: defaults).bundleIDs, ["b", "a"])
+        XCTAssertEqual(defaults.stringArray(forKey: "messagingOptOutBundleIDsV2"), [])
+    }
+
     func testMessagingToDrawerConvertFlipsPayloadAndAddsMember() {
         messaging.mark("chat")
         begin(.messaging, "chat", at: outsideZone)
